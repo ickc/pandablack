@@ -71,7 +71,7 @@ pub(crate) fn parse(text: &str) -> Result<Option<Node>, String> {
     }
     let node = r.node(0)?;
     // a second document is an error, as for pandoc's reader
-    while let Some((ev, span)) = r.events.next() {
+    for (ev, span) in r.events.by_ref() {
         if let Event::DocumentStart(_) = ev {
             return Err(format!(
                 "line {}: more than one YAML document",
@@ -315,7 +315,11 @@ mod tests {
 
     #[test]
     fn errors() {
-        assert!(parse("a: 1\na: 2\n").unwrap_err().contains("duplicate key a"));
+        assert!(
+            parse("a: 1\na: 2\n")
+                .unwrap_err()
+                .contains("duplicate key a")
+        );
         assert!(parse("a: [1\n").unwrap_err().starts_with("line "));
         assert_eq!(parse("").unwrap(), None);
         assert_eq!(parse("# only a comment\n").unwrap(), None);

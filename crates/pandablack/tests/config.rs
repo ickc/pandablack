@@ -39,7 +39,10 @@ fn defaults() {
     assert_eq!(p.normalize, Normalization::ALL);
     assert_eq!(p.raw, Raw::Native);
     assert!(p.hooks.is_empty());
-    assert_eq!((p.from.as_str(), p.to.as_str()), ("commonmark", "commonmark"));
+    assert_eq!(
+        (p.from.as_str(), p.to.as_str()),
+        ("commonmark", "commonmark")
+    );
     assert_eq!(p.reader, Extensions::COMMONMARK);
     assert_eq!(p.writer, Extensions::COMMONMARK);
     assert_eq!(p.wrap, Wrap::Auto);
@@ -49,8 +52,7 @@ fn defaults() {
 
 #[test]
 fn every_key() {
-    let p = one(
-        "- paths: [pages, README.md]
+    let p = one("- paths: [pages, README.md]
   exts: [md, txt]
   excludes: ['drafts/', '*.tmp.md']
   check: [source, html]
@@ -70,8 +72,7 @@ fn every_key() {
     reference-location: document
     ascii: false
     indented-code-classes: []
-",
-    );
+");
     assert_eq!(p.paths, ["pages", "README.md"]);
     assert_eq!(p.exts, ["md", "txt"]);
     assert_eq!(p.excludes.len(), 2);
@@ -98,14 +99,25 @@ fn every_key() {
         let p = one(&format!("- raw: {v}\n  pandoc: {{from: commonmark_x}}\n"));
         assert_eq!(p.raw, r);
     }
-    assert!(one("- normalize: []\n  pandoc: {from: gfm}\n").normalize.is_empty());
-    assert!(one("- check: []\n  pandoc: {from: gfm}\n").checks.is_empty());
+    assert!(
+        one("- normalize: []\n  pandoc: {from: gfm}\n")
+            .normalize
+            .is_empty()
+    );
+    assert!(
+        one("- check: []\n  pandoc: {from: gfm}\n")
+            .checks
+            .is_empty()
+    );
     // pandoc's other names for from and to
     let p = one("- pandoc: {reader: gfm-smart, writer: gfm}\n");
     assert_eq!(p.reader, Extensions::GFM.without(Extension::Smart));
     assert_eq!(p.writer, Extensions::GFM);
     // html5 is pandoc's html
-    assert_eq!(one("- check: [html5]\n  pandoc: {from: gfm}\n").checks, [Check::Html]);
+    assert_eq!(
+        one("- check: [html5]\n  pandoc: {from: gfm}\n").checks,
+        [Check::Html]
+    );
 }
 
 #[test]
@@ -322,7 +334,9 @@ fn refusals() {
     }
     // the proposal's example: the second profile, refused before any file
     // is touched, though the first is fine
-    let e = err("- paths: [notes]\n  pandoc: {from: gfm}\n- paths: [posts]\n  pandoc:\n    from: markdown\n");
+    let e = err(
+        "- paths: [notes]\n  pandoc: {from: gfm}\n- paths: [posts]\n  pandoc:\n    from: markdown\n",
+    );
     assert_eq!(
         e.to_string(),
         format!(
@@ -378,8 +392,10 @@ fn profile_for() {
     assert_eq!(n("../docs/a.md"), None);
     assert_eq!(n("/docs/a.md"), None);
     // a file two profiles cover is an error
-    let c = parse("- paths: [docs]\n  pandoc: {from: gfm}\n- paths: [docs/a.md]\n  pandoc: {from: gfm}\n")
-        .unwrap();
+    let c = parse(
+        "- paths: [docs]\n  pandoc: {from: gfm}\n- paths: [docs/a.md]\n  pandoc: {from: gfm}\n",
+    )
+    .unwrap();
     let e = c.profile_for("docs/a.md").unwrap_err();
     assert_eq!(e.profiles, [1, 2]);
     assert_eq!(

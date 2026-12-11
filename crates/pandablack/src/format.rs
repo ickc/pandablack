@@ -10,10 +10,10 @@
 //! else                                 -> reject, with the failed checks
 //! ```
 
+use pandadown::Extension;
 use panir::{
     Block, Inline, MetaValue, Pandoc, Visit, VisitMut, walk_block_ref, walk_inline, walk_inline_ref,
 };
-use pandadown::Extension;
 
 use crate::config::{Check, Profile, Raw};
 use crate::diff::{self, Edit};
@@ -58,13 +58,13 @@ pub struct CheckFailure {
 /// Format a text with a profile.
 ///
 /// The text is read as the `pandoc` command reads a file (a byte order
-/// mark dropped, carriage returns as line endings, tabs expanded to the
+/// mark and every carriage return dropped, tabs expanded to the
 /// profile's `tab-stop`); the profile's normalizations are applied after
 /// every read; the result has the profile's line endings. Deterministic,
 /// and linear in the text's length (reading and writing are; the edits
 /// are about linear).
 pub fn format(text: &str, profile: &Profile) -> Outcome {
-    let a = read(text, profile);
+    let a = read(&source_text(text), profile);
     let written = write(&a, profile);
     let out = with_eol(&written, profile);
     if out == text {
@@ -84,6 +84,18 @@ pub fn format(text: &str, profile: &Profile) -> Outcome {
         text: out,
         edits,
         by_checks,
+    }
+}
+
+/// The text as the `pandoc` command reads it: without a byte order mark,
+/// and without carriage returns (all of them: a lone one is no line ending
+/// to pandoc's command, as it is to CommonMark's reader).
+fn source_text(text: &str) -> std::borrow::Cow<'_, str> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    if text.contains('\r') {
+        text.replace('\r', "").into()
+    } else {
+        text.into()
     }
 }
 
@@ -280,7 +292,7 @@ fn first_place(original: &str, written: &str, out: &str, profile: &Profile) -> u
                 .and_then(|t| t.strip_suffix("-->"))
                 .is_some_and(|inner| inner.trim().is_empty())
     };
-    let before: Vec<_> = pandadown::markdown_to_html_blocks(original, &opts)
+    let before: Vec<_> = pandadown::markdown_to_html_blocks(&source_text(original), &opts)
         .into_iter()
         .filter(|b| b.lines.is_some() && !skip(&b.html))
         .collect();
@@ -298,7 +310,9 @@ fn first_place(original: &str, written: &str, out: &str, profile: &Profile) -> u
         return before.last().and_then(|b| b.lines).map_or(1, |l| l.1);
     }
     // the first line the formatting changes
-    let first = diff::edits(original, out).first().map_or(0, |e| e.range.start);
+    let first = diff::edits(original, out)
+        .first()
+        .map_or(0, |e| e.range.start);
     1 + original[..first].matches('\n').count()
 }
 

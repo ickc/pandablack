@@ -5,15 +5,22 @@
 //! edits applied to the original give it, and the counts of accepted and
 //! rejected files are as recorded.
 //!
+//! The same with `wrap: auto`, where reflowing changes the AST and the
+//! checks accept it.
+//!
 //! `PANDABLACK_CORPUS_OUT=dir` also writes each accepted file's formatted
-//! text there (`FLAVOUR/NAME`), for `scripts/oracle.py`.
+//! text there (`FLAVOUR-WRAP/NAME`), for `scripts/oracle.py`.
 
 use std::path::{Path, PathBuf};
 
 use pandablack::{Outcome, Profile};
 
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../pandadown/tests/data")
+}
+
 fn inputs() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../pandadown/tests/data");
+    let root = root();
     let mut out = Vec::new();
     let mut stack = vec![root.clone()];
     while let Some(dir) = stack.pop() {
@@ -56,8 +63,14 @@ fn corpus() {
     let out_dir = std::env::var_os("PANDABLACK_CORPUS_OUT").map(PathBuf::from);
     let mut report = String::new();
     let mut problems = Vec::new();
-    for (name, from) in FLAVOURS {
-        let profile = Profile::recommended(from).unwrap();
+    for ((name, from), wrap) in FLAVOURS
+        .into_iter()
+        .flat_map(|f| [(f, "preserve"), (f, "auto")])
+    {
+        let mut profile = Profile::recommended(from).unwrap();
+        if wrap == "auto" {
+            profile.wrap = pandablack::pandadown::Wrap::Auto;
+        }
         let mut c = Counts::default();
         for f in &files {
             let text = std::fs::read_to_string(f).unwrap();
@@ -75,7 +88,9 @@ fn corpus() {
                         c.fast += 1;
                     }
                     if pandablack::apply(&text, &edits) != formatted {
-                        problems.push(format!("{name} {short}: the edits do not give the text"));
+                        problems.push(format!(
+                            "{name} {wrap} {short}: the edits do not give the text"
+                        ));
                     }
                     match pandablack::format(&formatted, &profile) {
                         Outcome::Unchanged => {}
@@ -89,9 +104,9 @@ fn corpus() {
                         )),
                     }
                     if let Some(dir) = &out_dir {
-                        let d = dir.join(name);
+                        let d = dir.join(format!("{name}-{wrap}"));
                         std::fs::create_dir_all(&d).unwrap();
-                        let rel = f.strip_prefix(f.ancestors().nth(2).unwrap()).unwrap();
+                        let rel = f.strip_prefix(root()).unwrap();
                         let flat = rel.to_string_lossy().replace('/', "__");
                         std::fs::write(d.join(flat), &formatted).unwrap();
                     }
@@ -100,7 +115,7 @@ fn corpus() {
                     c.rejected += 1;
                     let checks: Vec<&str> = r.failed.iter().map(|f| f.check.name()).collect();
                     report.push_str(&format!(
-                        "  rejected: {name} {short} (line {}, {})\n",
+                        "  rejected: {name} {wrap} {short} (line {}, {})\n",
                         r.line,
                         checks.join(", ")
                     ));
@@ -108,7 +123,7 @@ fn corpus() {
             }
         }
         report.push_str(&format!(
-            "{name}: {} files: {} unchanged, {} formatted (same AST), {} formatted (by the checks), {} rejected\n",
+            "{name}, wrap: {wrap}: {} files: {} unchanged, {} formatted (same AST), {} formatted (by the checks), {} rejected\n",
             files.len(),
             c.unchanged,
             c.fast,
@@ -118,4 +133,34 @@ fn corpus() {
     }
     println!("{report}");
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Time against size: the test inputs joined 1, 4 and 16 times, under
+/// `wrap: auto` (every paragraph reflowed, so every file goes through the
+/// checks and has many edits). `cargo test --release --test corpus --
+/// --ignored --nocapture`.
+#[test]
+#[ignore]
+fn scaling() {
+    let one: String = inputs()
+        .iter()
+        .map(|f| std::fs::read_to_string(f).unwrap())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let mut profile = Profile::recommended("gfm").unwrap();
+    profile.wrap = pandablack::pandadown::Wrap::Auto;
+    for n in [1, 4, 16] {
+        let text = one.repeat(n);
+        let t = std::time::Instant::now();
+        let o = pandablack::format(&text, &profile);
+        let edits = match &o {
+            Outcome::Formatted { edits, .. } => edits.len(),
+            _ => 0,
+        };
+        println!(
+            "{n:>2}x: {:.1} MB, {:.3} s, {edits} edits",
+            text.len() as f64 / 1e6,
+            t.elapsed().as_secs_f64()
+        );
+    }
 }

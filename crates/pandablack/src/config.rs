@@ -139,7 +139,8 @@ const PANDOC_KEYS: [&str; 14] = [
 const FORMATS: &str = "commonmark, commonmark_x, gfm and pfm";
 
 /// The second and third lines of a refusal.
-const PANBLACK: &str = "Format these files with panblack (https://github.com/ickc/panblack), which runs pandoc.";
+const PANBLACK: &str =
+    "Format these files with panblack (https://github.com/ickc/panblack), which runs pandoc.";
 
 /// What `pandablack init` prints: a profile for pfm.
 pub const STARTER_CONFIG: &str = "\
@@ -391,11 +392,7 @@ impl Ctx<'_> {
     }
 }
 
-fn unknown_keys(
-    kvs: &[(String, Node)],
-    allowed: &[&str],
-    what: &str,
-) -> Result<(), String> {
+fn unknown_keys(kvs: &[(String, Node)], allowed: &[&str], what: &str) -> Result<(), String> {
     let unknown: Vec<&str> = kvs
         .iter()
         .map(|(k, _)| k.as_str())
@@ -420,7 +417,15 @@ fn strings(node: &Node, key: &str) -> Result<Vec<String>, String> {
         ));
     };
     xs.iter()
-        .map(|x| scalar_string(x).ok_or_else(|| format!("{key}: expected a list of strings, found {} (line {})", x.value.kind(), x.line)))
+        .map(|x| {
+            scalar_string(x).ok_or_else(|| {
+                format!(
+                    "{key}: expected a list of strings, found {} (line {})",
+                    x.value.kind(),
+                    x.line
+                )
+            })
+        })
         .collect()
 }
 
@@ -518,7 +523,9 @@ fn profile(
         for (k, v) in kvs {
             let k = canonical(&k);
             if seen.contains(&k) {
-                return Err(format!("{what}{k} is given twice (as from and reader, or to and writer)"));
+                return Err(format!(
+                    "{what}{k} is given twice (as from and reader, or to and writer)"
+                ));
             }
             seen.push(k.clone());
             options.retain(|(x, _)| *x != k);
@@ -719,16 +726,18 @@ fn profile(
     };
     // pandoc's writer options pandadown's writer does not have: their
     // defaults are what it does anyway
-    let writer_option = |k: &str, ok: &dyn Fn(&Value) -> bool, does: &str| {
-        match opt(k) {
-            Some(n) if !ok(&n.value) => Err(cx.refuse(format!(
-                "pandoc: {k}: pandadown's writer has no such option; it {does}."
-            ))),
-            _ => Ok(()),
-        }
+    let writer_option = |k: &str, ok: &dyn Fn(&Value) -> bool, does: &str| match opt(k) {
+        Some(n) if !ok(&n.value) => Err(cx.refuse(format!(
+            "pandoc: {k}: pandadown's writer has no such option; it {does}."
+        ))),
+        _ => Ok(()),
     };
     let is_str = |s: &'static str| move |v: &Value| *v == Value::Str(s.into());
-    writer_option("markdown-headings", &is_str("atx"), "writes ATX headings (`#`)")?;
+    writer_option(
+        "markdown-headings",
+        &is_str("atx"),
+        "writes ATX headings (`#`)",
+    )?;
     writer_option(
         "reference-links",
         &|v| *v == Value::Bool(false),
@@ -747,9 +756,9 @@ fn profile(
     if let Some(n) = opt("indented-code-classes")
         && !matches!(&n.value, Value::Seq(xs) if xs.is_empty())
     {
-        return Err(cx.refuse(
-            "pandoc: indented-code-classes: pandadown's reader has no such option.",
-        ));
+        return Err(
+            cx.refuse("pandoc: indented-code-classes: pandadown's reader has no such option.")
+        );
     }
     if opt("abbreviations").is_some() {
         return Err(cx.refuse(

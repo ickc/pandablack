@@ -89,8 +89,7 @@ impl Exclude {
                             break;
                         }
                         first = false;
-                        if cs.get(j + 1) == Some(&'-') && cs.get(j + 2).is_some_and(|&e| e != ']')
-                        {
+                        if cs.get(j + 1) == Some(&'-') && cs.get(j + 2).is_some_and(|&e| e != ']') {
                             ranges.push((c, cs[j + 2]));
                             j += 3;
                         } else {

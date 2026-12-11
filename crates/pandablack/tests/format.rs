@@ -17,7 +17,11 @@ fn formatted(text: &str, p: &Profile) -> (String, bool) {
             edits,
             by_checks,
         } => {
-            assert_eq!(pandablack::apply(text, &edits), out, "the edits give the text");
+            assert_eq!(
+                pandablack::apply(text, &edits),
+                out,
+                "the edits give the text"
+            );
             assert_eq!(pandablack::format(&out, p), Outcome::Unchanged, "{out:?}");
             (out, by_checks)
         }
@@ -28,7 +32,10 @@ fn formatted(text: &str, p: &Profile) -> (String, bool) {
 #[test]
 fn unchanged() {
     let p = Profile::recommended("gfm").unwrap();
-    assert_eq!(pandablack::format("# Title\n\nText.\n", &p), Outcome::Unchanged);
+    assert_eq!(
+        pandablack::format("# Title\n\nText.\n", &p),
+        Outcome::Unchanged
+    );
     assert_eq!(pandablack::format("", &p), Outcome::Unchanged);
 }
 
@@ -67,7 +74,11 @@ fn rejected() {
     let failed: Vec<Check> = r.failed.iter().map(|f| f.check).collect();
     assert_eq!(failed, [Check::Source, Check::Html]);
     assert_eq!(r.line, 2, "the title's line");
-    assert!(r.failed[1].before.contains("footnote-ref"), "{:?}", r.failed[1]);
+    assert!(
+        r.failed[1].before.contains("footnote-ref"),
+        "{:?}",
+        r.failed[1]
+    );
     // one check alone fails alone
     let p = profile("- check: [html]\n  pandoc: {from: pfm-smart}\n");
     let Outcome::Rejected(r) = pandablack::format(NOTE_IN_TITLE, &p) else {
@@ -103,7 +114,9 @@ fn normalizations_apply() {
     assert_eq!(pandablack::format(text, &none), Outcome::Unchanged);
     // table-widths: a grid table's widths, from its dashes
     let grid = "+---+------------------------------------------------------------------------+\n| a | b                                                                      |\n+===+========================================================================+\n| x | y                                                                      |\n+---+------------------------------------------------------------------------+\n";
-    let w = profile("- normalize: [table-widths]\n  pandoc: {from: pfm-table_width_attributes, wrap: preserve}\n");
+    let w = profile(
+        "- normalize: [table-widths]\n  pandoc: {from: pfm-table_width_attributes, wrap: preserve}\n",
+    );
     let out = formatted(grid, &w).0;
     let html = pandablack::pandadown::markdown_to_html(&out, &w.read_options());
     let mut doc = pandablack::pandadown::parse_with(&out, &w.read_options());
@@ -131,7 +144,10 @@ fn line_endings() {
     let crlf = profile("- pandoc: {from: gfm, wrap: preserve, eol: crlf}\n");
     let (out, _) = formatted("* a\n* b\n", &crlf);
     assert_eq!(out, "- a\r\n- b\r\n");
-    assert_eq!(pandablack::format("- a\r\n- b\r\n", &crlf), Outcome::Unchanged);
+    assert_eq!(
+        pandablack::format("- a\r\n- b\r\n", &crlf),
+        Outcome::Unchanged
+    );
     let native = profile("- pandoc: {from: gfm, wrap: preserve}\n");
     let expected = if cfg!(windows) { "- a\r\n" } else { "- a\n" };
     assert_eq!(formatted("* a\n", &native).0, expected);

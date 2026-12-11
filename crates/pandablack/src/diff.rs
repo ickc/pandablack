@@ -251,7 +251,7 @@ fn stretch<T: Eq + Hash>(
         Vec::new()
     };
     if anchors.is_empty() {
-        out.push((ra, rb));
+        resync(a, b, ra, rb, out);
         return;
     }
     let (mut i, mut j) = (ra.start, rb.start);
@@ -263,9 +263,97 @@ fn stretch<T: Eq + Hash>(
     stretch(a, b, i..ra.end, j..rb.end, depth + 1, out);
 }
 
+/// How far [`resync`] looks ahead for the next common run, in tokens on
+/// both sides together.
+const RESYNC_WINDOW: usize = 256;
+
+/// How far [`resync`] looks on one side for a long insertion or deletion,
+/// in tokens (each such look costs at most this).
+const RESYNC_REACH: usize = 1 << 16;
+
+/// How many tokens in a row must agree for [`resync`] to take them as
+/// common again.
+const RESYNC_RUN: usize = 4;
+
+/// Where neither Myers's diff nor anchors help (long stretches of repeated
+/// tokens with many changes): walk both sides; at a difference, take the
+/// nearest place ahead (within [`RESYNC_WINDOW`]) where [`RESYNC_RUN`]
+/// tokens agree, else the nearest where one side's next tokens are found
+/// on the other (within [`RESYNC_REACH`]), the tokens before it a change;
+/// without one, the rest is one change. Not the smallest, but small, and
+/// linear time but for the reach, which only long insertions use.
+fn resync<T: Eq>(
+    a: &[T],
+    b: &[T],
+    ra: Range<usize>,
+    rb: Range<usize>,
+    out: &mut Vec<(Range<usize>, Range<usize>)>,
+) {
+    let (mut i, mut j) = (ra.start, rb.start);
+    let agree = |x: usize, y: usize| {
+        (0..RESYNC_RUN).all(|k| {
+            let (p, q) = (x + k, y + k);
+            match (p < ra.end, q < rb.end) {
+                (true, true) => a[p] == b[q],
+                // (the ends agree with each other)
+                (false, false) => true,
+                _ => false,
+            }
+        })
+    };
+    while i < ra.end && j < rb.end {
+        if a[i] == b[j] {
+            i += 1;
+            j += 1;
+            continue;
+        }
+        // the nearest agreeing place, by the tokens skipped on both sides
+        let mut found = None;
+        'look: for k in 1..=RESYNC_WINDOW {
+            for x in 0..=k {
+                let y = k - x;
+                if i + x <= ra.end && j + y <= rb.end && agree(i + x, j + y) {
+                    found = Some((i + x, j + y));
+                    break 'look;
+                }
+            }
+        }
+        // a long insertion or deletion: the next place where this side's
+        // next tokens occur on the other, within a longer reach
+        if found.is_none() {
+            let reach = |n: usize| n.saturating_add(RESYNC_REACH);
+            let ins = (j..rb.end.min(reach(j))).find(|&y| agree(i, y));
+            let del = (i..ra.end.min(reach(i))).find(|&x| agree(x, j));
+            found = match (ins, del) {
+                (Some(y), Some(x)) if y - j <= x - i => Some((i, y)),
+                (_, Some(x)) => Some((x, j)),
+                (Some(y), None) => Some((i, y)),
+                (None, None) => None,
+            };
+        }
+        match found {
+            Some((x, y)) => {
+                out.push((i..x, j..y));
+                i = x;
+                j = y;
+            }
+            None => {
+                out.push((i..ra.end, j..rb.end));
+                return;
+            }
+        }
+    }
+    out.push((i..ra.end, j..rb.end));
+}
+
 /// The tokens that occur exactly once in each range, as pairs of places,
 /// the longest run of them in the same order on both sides.
-fn anchors<T: Eq + Hash>(a: &[T], b: &[T], ra: Range<usize>, rb: Range<usize>) -> Vec<(usize, usize)> {
+fn anchors<T: Eq + Hash>(
+    a: &[T],
+    b: &[T],
+    ra: Range<usize>,
+    rb: Range<usize>,
+) -> Vec<(usize, usize)> {
     // per token: its count in a, its count in b, its place in a
     let mut seen: HashMap<&T, (u32, u32, usize)> = HashMap::new();
     for i in ra.clone() {
@@ -465,6 +553,24 @@ mod tests {
     }
 
     #[test]
+    fn repeated_text_keeps_small_edits() {
+        // no token is unique, and more changes than Myers may find: each
+        // change still its own small edit
+        let para = "a b c d e f g h i j k l m n o p\n\n";
+        let old = para.repeat(200);
+        let new = para
+            .replace("c d", "c  d")
+            .replace("\n\n", "\n\nx\n\n")
+            .repeat(200);
+        let es = check(&old, &new);
+        assert!(es.len() <= 400 + 2, "{}", es.len());
+        assert!(
+            es.iter().all(|e| e.range.len() <= 2 && e.text.len() <= 4),
+            "{es:?}"
+        );
+    }
+
+    #[test]
     fn myers_is_smallest() {
         let a: Vec<char> = "ABCABBA".chars().collect();
         let b: Vec<char> = "CBABAC".chars().collect();
@@ -489,4 +595,3 @@ mod tests {
         );
     }
 }
-

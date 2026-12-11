@@ -85,7 +85,7 @@ impl<F: Fn(Normalization) -> bool> VisitMut for Pass<F> {
             Block::Table(t) if (self.on)(Normalization::TableWidths) => {
                 for c in &mut t.col_specs {
                     *c = ColSpec {
-                        alignment: c.alignment.clone(),
+                        alignment: c.alignment,
                         width: ColWidth::ColWidthDefault,
                     };
                 }
@@ -235,6 +235,9 @@ mod tests {
     fn none_changes_nothing() {
         let cm = Extensions::COMMONMARK;
         let text = "<!-- -->\n\n```\n\ncode\n```\n";
-        assert_eq!(norm(text, cm, &[]), pandadown::to_html(&pandadown::parse(text, cm)));
+        assert_eq!(
+            norm(text, cm, &[]),
+            pandadown::to_html(&pandadown::parse(text, cm))
+        );
     }
 }
