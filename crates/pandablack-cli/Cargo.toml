@@ -1,0 +1,19 @@
+[package]
+name = "pandablack-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The pandablack command: panblack's command line on pandadown"
+keywords = ["markdown", "formatter", "pandoc", "cli"]
+categories = ["command-line-utilities", "text-processing"]
+
+[[bin]]
+name = "pandablack"
+path = "src/main.rs"
+
+[dependencies]
+pandablack = { path = "../pandablack" }
+# the cache's content digest (MIT OR Apache-2.0)
+sha2 = "0.10"
