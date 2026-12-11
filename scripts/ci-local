@@ -10,7 +10,8 @@ cargo fmt --all --check
 echo "== clippy"
 cargo clippy --all-targets -- -D warnings
 echo "== tests"
-cargo test --lib --test config --test format
-cargo test --doc
-cargo test --release --test corpus -- --nocapture
+cargo test -p pandablack --lib --test config --test format
+cargo test -p pandablack-cli
+cargo test -p pandablack --doc
+cargo test -p pandablack --release --test corpus -- --nocapture
 echo "ci-local: ok"
