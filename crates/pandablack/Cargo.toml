@@ -1,0 +1,15 @@
+[package]
+name = "pandablack"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A black-like Markdown formatter on pandadown: panblack's configuration and guarantee, in safe Rust"
+keywords = ["markdown", "formatter", "pandoc", "commonmark"]
+categories = ["text-processing"]
+
+[dependencies]
+pandadown.workspace = true
+panir.workspace = true
+saphyr-parser.workspace = true

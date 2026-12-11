@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# The checks CI would run: formatting, clippy (warnings are errors), the
+# tests (the corpus run in release). pandadown must be beside this
+# repository (../pandadown). The pandoc oracle is separate:
+# python3 -I scripts/oracle.py --pandoc PANDOC
+set -euo pipefail
+cd "$(dirname "$0")/.."
+echo "== fmt"
+cargo fmt --all --check
+echo "== clippy"
+cargo clippy --all-targets -- -D warnings
+echo "== tests"
+cargo test --lib --test config --test format
+cargo test --doc
+cargo test --release --test corpus -- --nocapture
+echo "ci-local: ok"
