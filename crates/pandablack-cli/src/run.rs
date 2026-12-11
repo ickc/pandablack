@@ -172,8 +172,10 @@ pub fn run_all(opts: &Opts, root: &Path, jobs: &[Job], n: usize) -> Vec<FileResu
                     *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
                 }
             };
+            // 8 MiB, a main thread's on Linux and macOS: pandadown is
+            // tested to read its deepest nesting within 1 MiB optimized
             let spawned = std::thread::Builder::new()
-                .stack_size(256 << 20)
+                .stack_size(8 << 20)
                 .spawn_scoped(s, work);
             if spawned.is_err() {
                 // no thread to be had: the rest is done below
