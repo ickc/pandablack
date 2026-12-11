@@ -170,6 +170,68 @@ changes are the smallest wherever a few tokens changed between kept ones.
 `unified_diff` is `diff -u`'s format (three lines of context, `\ No
 newline at end of file`), line by line with the same diff.
 
+## The command
+
+`crates/pandablack-cli` builds `pandablack`, a drop-in for panblack's
+command on the formats pandablack supports: the same options, reports,
+summary line and exit codes (0 ok, 1 `--check` found changes, 2 rejected,
+3 usage, config, IO or hook), so a script or a pre-commit hook that runs
+panblack runs this. The library does the formatting; the command reads,
+writes, discovers, caches and runs hooks. What differs, and why:
+
+- **Which files.** As the guide says: git's list (`git ls-files -z
+  --cached --others --exclude-standard`, a process with a fixed argument
+  list), else a walk; the profile's `excludes` and extensions are the
+  library's (`profile_for`), applied to every candidate, so what the
+  command formats is what the library says a profile covers. Two
+  additions for safety: git is run with `--no-optional-locks` and
+  `core.fsmonitor=false` (a repository's own configuration must not start
+  a program or write the index); and **a symbolic link found in a listing
+  is not followed** (a repository could point one anywhere, and the
+  command writes in place). A link named on the command line is taken if a
+  profile covers it. panblack follows links.
+- **No config.** `pandablack PATH...` and `pandablack -` use the library's
+  recommended profile for `pfm-smart` (panblack's would be pandoc's
+  `markdown`, which pandablack refuses) on the given paths below the
+  working directory.
+- **Reports.** panblack's wording, with "pandadown" for "pandoc" and the
+  line of the first difference added to a rejection
+  (`first difference near line N`). The `-v` note for a file accepted by
+  the checks does not name them (the library reports only that it was).
+  No "partly reformatted" (notebooks are not pandablack's).
+- **`-` and a bad input.** A rejection writes the input back unchanged
+  (exit 2); so does an input that is not UTF-8 (exit 3), as a pipe must
+  never lose the document. `--stdin-filename` picks the profile by the
+  library's `profile_for`; git's ignore list is not asked.
+- **`defaults:`.** Read relative to the config file; an absolute path, a
+  `..`, or a symbolic link out of the config's folder is an error.
+- **Threads.** `-j` standard threads over a shared counter, results in
+  path order; each thread has a 256 MiB stack (the parser recurses; the
+  stack is address space, not memory used). A panic in the library is a
+  `error:` for that file, not a crash.
+- **Cache.** One file per key in `$XDG_CACHE_HOME/pandablack/` (else
+  `~/.cache/pandablack/`): path (relative to the config's folder) and the
+  SHA-256 of the content last accepted (the `sha2` crate, MIT or
+  Apache-2.0). The key is the digest of: pandablack's and pandadown's
+  versions, **the digest of the executable itself** (pandadown's version
+  alone does not change when its writer does, and a stale entry would
+  skip a file a new build would change; a new build starts a new cache),
+  the config's folder, and the resolved profile (its `Debug` text: a
+  `defaults:` file's contents are in it; its `paths` and number are not,
+  as in panblack). Recording follows panblack's rules (accepted, no failed
+  hook, hooks left the file as written; `--check` and `--diff` record only
+  unchanged files without hooks; rejected and failed files are forgotten).
+  Reading or writing it never fails a run; the file is replaced
+  atomically; two runs at once may lose one's entries.
+- **Hooks.** Argv lists, `{path}` replaced (everywhere in an argument),
+  run in the config's folder with no standard input, after a file is
+  accepted and written; not for rejected files, `--check`, `--diff` or
+  `-`. A hook is a program the config names: do not run the command in a
+  repository whose config you do not trust.
+
+Tests: `crates/pandablack-cli/tests/cli.rs` runs the binary on temporary
+folders, with and without a git repository.
+
 ## Numbers (2026-12-11)
 
 pandadown's 67 test inputs (`tests/data/**/*.md`), the recommended profile

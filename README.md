@@ -39,6 +39,35 @@ if let Some(profile) = config.profile_for("docs/intro.md")? {
 pandoc. pandadown must be checked out beside this repository. How it works
 and why: [DESIGN.md](DESIGN.md); what works: [STATUS.md](STATUS.md).
 
-Work in progress: nothing is released; the command is next.
+## The command
+
+```
+pandablack [PATH...]        # format in place, using .panblack.yaml's profiles
+  --check                   # write nothing; exit 1 if any file would change
+  --diff                    # write nothing; print a unified diff
+  --config FILE
+  -j N                      # files formatted in parallel (default: CPUs)
+  --no-cache                # neither read nor update the cache
+  -v                        # list unchanged files; show the check renders that differ
+pandablack - [--stdin-filename PATH]   # stdin to stdout
+pandablack init             # print a starter .panblack.yaml
+pandablack --version
+```
+
+It is a drop-in for [panblack](https://github.com/ickc/panblack)'s command
+on the formats pandablack supports: the config is found from the working
+directory up to the repository root; git decides which files a folder
+has; reports and the summary go to standard error, diffs to standard
+output; exit codes: 0 ok, 1 `--check` found changes, 2 a file was
+rejected, 3 an error or a failed hook (the highest wins). With `-` a
+rejected input is written back unchanged. Accepted files are cached
+(`$XDG_CACHE_HOME/pandablack/`); hooks run on accepted files. Without a
+config, `pandablack PATH...` uses the recommended `pfm-smart` settings.
+The guide's "Configuration and CLI" chapter is the reference; what
+differs is in DESIGN.md.
+
+`cargo build --release -p pandablack-cli` builds it.
+
+Work in progress: nothing is released.
 
 Licensed under GPL-2.0-or-later; see [LICENSE.md](LICENSE.md).

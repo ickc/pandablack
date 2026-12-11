@@ -1,6 +1,5 @@
 [workspace]
-# the command will be a second crate, crates/pandablack-cli
-members = ["crates/pandablack"]
+members = ["crates/pandablack", "crates/pandablack-cli"]
 resolver = "3"
 
 [workspace.package]
