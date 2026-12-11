@@ -581,20 +581,28 @@ fn profile(
                 .to_owned()
         }));
     }
-    let reader = Extensions::from_format(&from).map_err(|e| match e {
+    let ext_error = |key: &str, spec: &str, e: pandadown::FormatError| match e {
         pandadown::FormatError::UnknownFormat(f) => {
-            cx.refuse(format!("from: {f} is not a format pandablack reads."))
+            cx.refuse(format!("{key}: {f} is not a format pandablack reads."))
         }
-        e => cx.refuse(format!("from: {from}: {e}.")),
-    })?;
+        pandadown::FormatError::UnknownExtension(x) => cx.refuse(format!(
+            "{key}: {spec}: pandadown does not know the extension {x}."
+        )),
+        e => cx.refuse(format!("{key}: {spec}: {e}.")),
+    };
+    let reader = Extensions::from_format(&from).map_err(|e| ext_error("from", &from, e))?;
+    if reader.has(Extension::Sourcepos) {
+        return Err(cx.refuse(format!(
+            "from: {from}: pandadown does not read with sourcepos."
+        )));
+    }
     let to = opt_string("to")?.unwrap_or_else(|| from.clone());
     if base(&to) != from_base {
         return Err(cx.invalid(format!(
             "pandoc: to: {to} must be from's format ({from_base}), with other extensions if any"
         )));
     }
-    let writer =
-        Extensions::from_format(&to).map_err(|e| cx.refuse(format!("to: {to}: {e}.")))?;
+    let writer = Extensions::from_format(&to).map_err(|e| ext_error("to", &to, e))?;
 
     // notebooks
     if get("ipynb").is_some() {

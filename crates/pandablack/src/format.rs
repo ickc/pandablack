@@ -10,7 +10,9 @@
 //! else                                 -> reject, with the failed checks
 //! ```
 
-use panir::{Block, Inline, MetaValue, Pandoc, Visit, walk_block_ref, walk_inline_ref};
+use panir::{
+    Block, Inline, MetaValue, Pandoc, Visit, VisitMut, walk_block_ref, walk_inline, walk_inline_ref,
+};
 use pandadown::Extension;
 
 use crate::config::{Check, Profile, Raw};
@@ -176,8 +178,22 @@ fn judge(a: &Pandoc, a2: &Pandoc, written: &str, profile: &Profile) -> Vec<Check
 }
 
 /// The `html` check's render: every metadata field (its value rendered as
-/// HTML, as pandoc's `$meta-json$` renders it), then the body.
+/// HTML, as pandoc's `$meta-json$` renders it), then the body; without
+/// wrapping, as panblack's checks render (a soft break is a space: where
+/// a target breaks its lines does not change what it means).
 pub(crate) fn render_html(doc: &Pandoc) -> String {
+    struct Unwrap;
+    impl VisitMut for Unwrap {
+        fn visit_inline(&mut self, x: &mut Inline) {
+            walk_inline(self, x);
+            if matches!(x, Inline::SoftBreak) {
+                *x = Inline::Space;
+            }
+        }
+    }
+    let mut doc = doc.clone();
+    Unwrap.visit_pandoc(&mut doc);
+    let doc = &doc;
     let mut out = String::new();
     for (k, v) in &doc.meta {
         out.push_str(k.as_str());
@@ -238,7 +254,21 @@ fn first_place(original: &str, written: &str, out: &str, profile: &Profile) -> u
                 if j < i {
                     break;
                 }
-                s.replace_range(i..j + "</colgroup>".len(), "");
+                let mut end = j + "</colgroup>".len();
+                if s[end..].starts_with('\n') {
+                    end += 1;
+                }
+                s.replace_range(i..end, "");
+            }
+            // (and a table's own width)
+            let mut from = 0;
+            while let Some(k) = s[from..].find("<table style=\"width:") {
+                let at = from + k + "<table".len();
+                let Some(end) = s[at + " style=\"".len()..].find('"') else {
+                    break;
+                };
+                s.replace_range(at..at + " style=\"".len() + end + 1, "");
+                from = at;
             }
         }
         s
@@ -270,4 +300,31 @@ fn first_place(original: &str, written: &str, out: &str, profile: &Profile) -> u
     // the first line the formatting changes
     let first = diff::edits(original, out).first().map_or(0, |e| e.range.start);
     1 + original[..first].matches('\n').count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_place_is_the_first_block_that_reads_differently() {
+        let p = Profile::recommended("gfm").unwrap();
+        // the first change (line 1) renders the same; the third block not
+        let original = "Title\n===\n\nsame\n\nold\ntext\n";
+        let written = "# Title\n\nsame\n\nnew\ntext\n";
+        assert_eq!(first_place(original, written, written, &p), 6);
+        // a block missing at the end: its last line
+        assert_eq!(first_place("a\n\nb\n", "a\n\nb\n\nc\n", "", &p), 3);
+        // the same blocks (the metadata differs): the first changed line
+        let original = "---\ntitle: a\n---\n\nx\n";
+        let written = "---\ntitle: b\n---\n\nx\n";
+        assert_eq!(first_place(original, written, written, &p), 2);
+        // what the normalizations change is not a difference
+        let p = Profile::recommended("pfm-table_width_attributes").unwrap();
+        let wide = "+---+------------------------------------------------------------------------+\n| a | b                                                                      |\n+===+========================================================================+\n| x | y                                                                      |\n+---+------------------------------------------------------------------------+\n";
+        let narrow = "| a | b |\n|---|---|\n| x | y |\n";
+        let original = format!("{wide}\nsame\n\n<!-- -->\n\nold\n");
+        let written = format!("{narrow}\nsame\n\nnew\n");
+        assert_eq!(first_place(&original, &written, &written, &p), 11);
+    }
 }
