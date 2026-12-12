@@ -255,8 +255,9 @@ Every formatted text is a fixed point (formatting it again is
 The oracle (`scripts/oracle.py`): pandoc 3.14 on the original and the
 formatted text of every accepted file in the CommonMark family (rendered
 as the `html` check renders: `--wrap=none`, the metadata and the body).
-Of 401 pairs, the only exceptions are `pandoc/raw_tex.md` in each of the
-six runs: a code block's trailing blank line, which the
+Of 399 pairs (401 before pandadown's writer had its formatter's style,
+ickc/pandadown#56, which leaves one more file unchanged), the only
+exceptions are `pandoc/raw_tex.md` in each of the six runs: a code block's trailing blank line, which the
 `code-block-blank-lines` normalization drops, as stated. (Before carriage
 returns were dropped, `regression.md` also differed: see the guard.)
 
