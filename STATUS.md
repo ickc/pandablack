@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-11. Why each thing is as it is: DESIGN.md.
+Last updated 2026-12-15. Why each thing is as it is: DESIGN.md.
 
 ## What works
 
@@ -8,10 +8,10 @@ Last updated 2026-12-11. Why each thing is as it is: DESIGN.md.
 |---|---|
 | configuration | `.panblack.yaml`: every key of panblack's guide, its defaults, unknown keys an error, `defaults:` through the caller's reader; refusals with panblack's pointer for what pandablack cannot honour |
 | `profile_for` | paths, extensions, gitignore-style excludes; a path two profiles cover is an error |
-| `format` | the guard (same AST, else every check; `source` and `html`), the five normalizations, `raw: native`, `attribute`, `auto`, `eol`, input read as pandoc's command reads it |
+| `format` | the guard (same AST, else every check; `source` and `html`), the five normalizations, `raw: native`, `attribute`, `auto`, `eol`, input read as pandoc's command reads it; pfm's tables keep their syntax (a grid table stays a grid table: pandadown's `table_syntax`, on in every pfm profile, 2026-12-15) |
 | edits | word by word, apart, applying them gives the formatted text; a unified diff for `--diff` |
 | command | `pandablack` (`crates/pandablack-cli`): `[PATH...]`, `--check`, `--diff`, `--config`, `-j`, `--no-cache`, `-v`, `-`, `--stdin-filename`, `init`, `--version`; reports, exit codes 0 to 3, cache, hooks as panblack's guide says |
-| tests | 23 unit, 8 configuration, 10 format, 1 corpus (67 inputs × 4 flavours × 2 wraps: 0 rejected, all fixed points); 19 command tests (processes on temporary folders); `scripts/ci-local` |
+| tests | 23 unit, 8 configuration, 12 format, 1 corpus (67 inputs × 4 flavours × 2 wraps: 0 rejected, all fixed points); 19 command tests (processes on temporary folders); `scripts/ci-local` |
 | oracle | pandoc 3.14 on 399 accepted pairs (with pandadown's writer style, ickc/pandadown#56): the same HTML but for one stated normalization (DESIGN.md) |
 
 ## Known limits

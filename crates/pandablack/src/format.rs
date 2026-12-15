@@ -110,19 +110,19 @@ fn read(text: &str, profile: &Profile) -> Pandoc {
 fn write(doc: &Pandoc, profile: &Profile) -> String {
     let opts = profile.write_options();
     // the attribute form needs the reader to read it
-    let attribute = profile
-        .writer
+    let writer = profile.writing();
+    let attribute = writer
         .without(Extension::RawHtml)
         .without(Extension::RawTex);
     if !profile.reader.has(Extension::RawAttribute) || !profile.writer.has(Extension::RawAttribute)
     {
-        return pandadown::to_markdown_with(doc, profile.writer, &opts);
+        return pandadown::to_markdown_with(doc, writer, &opts);
     }
     match profile.raw {
-        Raw::Native => pandadown::to_markdown_with(doc, profile.writer, &opts),
+        Raw::Native => pandadown::to_markdown_with(doc, writer, &opts),
         Raw::Attribute => pandadown::to_markdown_with(doc, attribute, &opts),
         Raw::Auto => {
-            let native = pandadown::to_markdown_with(doc, profile.writer, &opts);
+            let native = pandadown::to_markdown_with(doc, writer, &opts);
             let before = raw_elements(doc);
             if before.is_empty() {
                 return native;
@@ -175,7 +175,10 @@ fn judge(a: &Pandoc, a2: &Pandoc, written: &str, profile: &Profile) -> Vec<Check
     for &check in &profile.checks {
         let (before, after) = match check {
             Check::Source => (written.to_owned(), write(a2, profile)),
-            Check::Html => (render_html(a), render_html(a2)),
+            Check::Html => (
+                render_html(&unrecorded(a, profile)),
+                render_html(&unrecorded(a2, profile)),
+            ),
         };
         let (before, after) = (before.trim(), after.trim());
         if before != after {
@@ -187,6 +190,28 @@ fn judge(a: &Pandoc, a2: &Pandoc, written: &str, profile: &Profile) -> Vec<Check
         }
     }
     failed
+}
+
+/// The document without what pandablack's own reading records and
+/// pandoc's does not: pfm tables' `table-syntax` (pandadown's
+/// table_syntax, [`Profile::reading`]). The checks render what pandoc
+/// would; the guard's own comparison of the ASTs keeps it.
+fn unrecorded<'a>(doc: &'a Pandoc, profile: &Profile) -> std::borrow::Cow<'a, Pandoc> {
+    if profile.reading() == profile.reader {
+        return std::borrow::Cow::Borrowed(doc);
+    }
+    struct Unmark;
+    impl VisitMut for Unmark {
+        fn visit_block(&mut self, b: &mut Block) {
+            if let Block::Table(t) = b {
+                t.attr.attributes.retain(|(k, _)| k != "table-syntax");
+            }
+            panir::walk_block(self, b);
+        }
+    }
+    let mut doc = doc.clone();
+    Unmark.visit_pandoc(&mut doc);
+    std::borrow::Cow::Owned(doc)
 }
 
 /// The `html` check's render: every metadata field (its value rendered as
@@ -258,7 +283,9 @@ fn meta_html(v: &MetaValue, out: &mut String) {
 /// changed.
 fn first_place(original: &str, written: &str, out: &str, profile: &Profile) -> usize {
     use crate::normalize::Normalization as N;
-    let opts = profile.read_options();
+    // (as pandoc reads: without what pandablack's own reading records)
+    let mut opts = profile.read_options();
+    opts.extensions = profile.reader;
     let canon = |html: &str| {
         let mut s = html.trim().to_owned();
         if profile.normalize.contains(&N::TableWidths) {
