@@ -130,6 +130,29 @@ fn pfm() {
     assert_eq!(p.normalize.len(), 4);
     let p = one("- pandoc: {from: pfm-table_width_attributes}\n");
     assert_eq!(p.normalize, Normalization::ALL);
+    // table_syntax: on in every pfm profile, reading and writing; not a
+    // name a configuration gives; the CommonMark readings without it; the
+    // profile's extensions as written
+    assert!(p.reading().has(Extension::TableSyntax) && p.writing().has(Extension::TableSyntax));
+    assert!(!p.reader.has(Extension::TableSyntax) && !p.writer.has(Extension::TableSyntax));
+    assert_eq!(p.reading(), p.reader.with(Extension::TableSyntax));
+    let p = one("- pandoc: {from: pfm, to: pfm-smart}\n");
+    assert!(p.reading().has(Extension::TableSyntax) && p.writing().has(Extension::TableSyntax));
+    assert!(!p.writing().has(Extension::Smart));
+    for spec in [
+        "from: pfm+table_syntax",
+        "from: pfm-table_syntax",
+        "from: pfm, to: pfm-table_syntax",
+    ] {
+        let e = err(&format!("- paths: [notes]\n  pandoc: {{{spec}}}\n"));
+        assert_eq!(e.kind, ErrorKind::Invalid, "{spec}");
+        assert!(
+            e.to_string().contains("table_syntax is pandablack's own"),
+            "{e}"
+        );
+    }
+    let p = one("- pandoc: {from: commonmark_x}\n");
+    assert_eq!((p.reading(), p.writing()), (p.reader, p.writer));
     let e = err("- paths: [notes]\n  normalize: [table-widths]\n  pandoc: {from: pfm}\n");
     assert_eq!(e.kind, ErrorKind::Refused);
     assert_eq!(
@@ -411,6 +434,7 @@ fn recommended_and_starter() {
     assert_eq!(p.checks, [Check::Source, Check::Html]);
     assert_eq!((p.wrap, p.columns), (Wrap::Preserve, 72));
     assert!(p.reader.is_pfm() && !p.reader.has(Extension::Smart));
+    assert!(p.reading().has(Extension::TableSyntax) && p.writing().has(Extension::TableSyntax));
     assert_eq!(
         Profile::recommended("markdown").unwrap_err().kind,
         ErrorKind::Refused

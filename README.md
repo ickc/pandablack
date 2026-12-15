@@ -7,6 +7,10 @@ reads as pandoc does (`commonmark`, `commonmark_x`, `gfm`) and for `pfm`.
 Any other format (pandoc's `markdown`, notebooks, ...) is refused, with a
 pointer to panblack, which runs pandoc.
 
+In pfm, a table keeps the syntax it was written in: a pipe table where
+one fits, unless it was written as a grid table (pandadown's
+`table_syntax`, on in every pfm profile).
+
 One library does the formatting (no input or output of its own); the
 `pandablack` command and editors call it, so the same profile gives the
 same bytes everywhere.

@@ -202,3 +202,65 @@ fn deterministic() {
     let text = "Title\n===\n\n* a\n* b\n\n| a | b |\n|-|-|\n| 1 | 2 |\n";
     assert_eq!(pandablack::format(text, &p), pandablack::format(text, &p));
 }
+
+/// pfm's tables keep their syntax (pandadown's table_syntax, on in every
+/// pfm profile): a grid table that fits a pipe table stays a grid table,
+/// a pipe table a pipe table; each is formatted in its own syntax.
+#[test]
+fn tables_keep_their_syntax() {
+    let grid = "+---+---+\n| a | b |\n+===+===+\n| 1 | 2 |\n+---+---+\n";
+    let pipe = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+    for from in ["pfm", "pfm-smart", "pfm-table_width_attributes"] {
+        let p = Profile::recommended(from).unwrap();
+        assert_eq!(pandablack::format(grid, &p), Outcome::Unchanged, "{from}");
+        assert_eq!(pandablack::format(pipe, &p), Outcome::Unchanged, "{from}");
+        // drawn by hand: formatted, in the same syntax, by the same AST
+        let (out, by_checks) = formatted(
+            "+--+----+\n|a |  b |\n+==+====+\n| 1|2   |\n+--+----+\n",
+            &p,
+        );
+        assert_eq!(out, grid, "{from}");
+        assert!(!by_checks);
+        let (out, by_checks) = formatted("|a|b|\n|-|-|\n|1|2|\n", &p);
+        assert_eq!(out, pipe, "{from}");
+        assert!(!by_checks);
+        // with a caption: the attribute is never written
+        let text = format!("{grid}\n: A table {{#t}}\n");
+        assert_eq!(pandablack::format(&text, &p), Outcome::Unchanged, "{from}");
+    }
+    // a configuration's pfm profile too
+    let p = profile("- pandoc: {from: pfm, wrap: auto, columns: 40}\n");
+    assert_eq!(pandablack::format(grid, &p), Outcome::Unchanged);
+    // the CommonMark readings have no grid tables: a pipe table as before
+    let p = Profile::recommended("commonmark_x").unwrap();
+    assert_eq!(pandablack::format(pipe, &p), Outcome::Unchanged);
+}
+
+/// A pipe table that cannot stay one: read without table_width_attributes
+/// and without the table-widths normalization, a row longer than the
+/// columns gives it widths, which only a grid table holds, drawn with
+/// other widths: rejected for the widths, as before table_syntax. Its mark
+/// changes too (`pipe`, then `grid`), but the checks, which render what
+/// pandoc would, do not see it.
+#[test]
+fn a_pipe_table_with_widths_is_rejected_for_its_widths_only() {
+    let p = profile(
+        "- normalize: []\n  check: [source, html]\n  pandoc: {from: pfm-table_width_attributes, wrap: preserve}\n",
+    );
+    let long = "x".repeat(90);
+    let text = format!("| a | b |\n|---|---|\n| 1 | {long} |\n");
+    let Outcome::Rejected(r) = pandablack::format(&text, &p) else {
+        panic!()
+    };
+    for f in &r.failed {
+        assert!(
+            !f.before.contains("table-syntax") && !f.after.contains("table-syntax"),
+            "{f:?}"
+        );
+    }
+    let html = r.failed.iter().find(|f| f.check == Check::Html).unwrap();
+    assert!(
+        html.before.contains("width: 50%") && html.after.contains("width: 95%"),
+        "{html:?}"
+    );
+}

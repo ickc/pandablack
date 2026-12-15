@@ -69,6 +69,24 @@ Decisions:
   by default in pfm) is refused: the widths are stated in the caption's
   attributes and would be deleted. **The default `normalize` (no key)
   leaves it out** there, so the recommended pfm profile works unchanged.
+- **pfm's tables keep their syntax** (Kolen's, 2026-12-15): every pfm
+  profile (the recommended one and any a configuration makes) reads and
+  writes with pandadown's `table_syntax` on, so the style's tables are a
+  pipe table where one fits, unless written as a grid table: a grid
+  table stays a grid table, formatted as one (an editor's table helpers
+  write grid tables, and Format Document no longer rewrites them as pipe
+  tables). The reader records each table's syntax as an attribute
+  (`table-syntax=grid`), which the writer never writes; both readings of
+  the guard carry it, so the same AST still decides. It is pandablack's
+  own, not panblack's (pandoc has no such extension): the profile keeps
+  its extensions as written (`reader`, `writer`), `Profile::reading` and
+  `writing` add it, and naming `table_syntax` in `from` or `to` is an
+  error (Invalid). So the command's cache key (the profile, and the
+  executable's digest) changes only by the digest. The checks render
+  what pandoc would, so the `html` check and the place of a rejection
+  read and render without the attribute; only the guard's comparison of
+  the ASTs has it. The CommonMark
+  readings have no grid tables and no such extension.
 - **`eol: native`** is decided when the library is built (CRLF on
   Windows), as pandoc's is the platform's.
 - `to` must be `from`'s format; only its extensions may differ (panblack's
