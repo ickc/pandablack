@@ -6,8 +6,9 @@ use std::process::{Command, Stdio};
 
 /// Unformatted: a setext heading.
 const BAD: &str = "Some *text*\n===\n";
-/// Rejected: a note in a metadata field is not written back.
-const REJECTED: &str = "---\ntitle: a^[note]\n---\n\nx\n";
+/// Rejected: a note whose only content is an image is written back as a
+/// figure (a known limit of pandadown's pfm writer); the HTML check sees it.
+const REJECTED: &str = "x\n\na^[![b](c.png)]\n";
 const CONFIG: &str = "- paths: [docs]\n  check: [source, html]\n  pandoc:\n    from: pfm-smart\n    wrap: preserve\n";
 
 struct Env {
@@ -175,7 +176,7 @@ fn rejection_is_exit_2_and_never_downgraded() {
     let r = e.run(&[]);
     assert_eq!(r.code, 2);
     assert!(r.err.contains("rejected docs/r.md: "), "{}", r.err);
-    assert!(r.err.contains("failed checks: source, html"), "{}", r.err);
+    assert!(r.err.contains("failed checks: html"), "{}", r.err);
     assert_eq!(e.read("docs/r.md"), REJECTED);
     assert_ne!(e.read("docs/a.md"), BAD, "the others are formatted");
     assert!(

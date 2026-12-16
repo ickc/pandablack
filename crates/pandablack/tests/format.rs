@@ -61,34 +61,42 @@ fn formatted_by_the_checks() {
     assert!(by_checks);
 }
 
-/// A note in a metadata field: the writer cannot write it back (a known
-/// limit of pandadown's pfm writer), and both checks see it.
-const NOTE_IN_TITLE: &str = "---\ntitle: a^[note]\n---\n\nx\n";
+/// A note whose only content is an image: pandadown's pfm writer writes
+/// it as a note definition, where an image alone is a figure (a known
+/// limit of the writer). Writing it again gives the same text, so the
+/// source check passes; the HTML check sees the figure.
+const NOTE_OF_AN_IMAGE: &str = "x\n\na^[![b](c.png)]\n";
 
 #[test]
 fn rejected() {
     let p = profile("- check: [source, html]\n  pandoc: {from: pfm-smart}\n");
-    let Outcome::Rejected(r) = pandablack::format(NOTE_IN_TITLE, &p) else {
+    let Outcome::Rejected(r) = pandablack::format(NOTE_OF_AN_IMAGE, &p) else {
         panic!()
     };
     let failed: Vec<Check> = r.failed.iter().map(|f| f.check).collect();
-    assert_eq!(failed, [Check::Source, Check::Html]);
-    assert_eq!(r.line, 2, "the title's line");
+    assert_eq!(failed, [Check::Html]);
+    assert_eq!(r.line, 3, "the note's line");
     assert!(
-        r.failed[1].before.contains("footnote-ref"),
+        r.failed[0].before.contains("footnote-ref") && r.failed[0].after.contains("<figure"),
         "{:?}",
-        r.failed[1]
+        r.failed[0]
     );
+    // the source check alone accepts it
+    let p = profile("- check: [source]\n  pandoc: {from: pfm-smart}\n");
+    assert!(matches!(
+        pandablack::format(NOTE_OF_AN_IMAGE, &p),
+        Outcome::Formatted { .. }
+    ));
     // one check alone fails alone
     let p = profile("- check: [html]\n  pandoc: {from: pfm-smart}\n");
-    let Outcome::Rejected(r) = pandablack::format(NOTE_IN_TITLE, &p) else {
+    let Outcome::Rejected(r) = pandablack::format(NOTE_OF_AN_IMAGE, &p) else {
         panic!()
     };
     assert_eq!(r.failed.len(), 1);
     // no checks: anything is accepted
     let p = profile("- check: []\n  pandoc: {from: pfm-smart}\n");
     assert!(matches!(
-        pandablack::format(NOTE_IN_TITLE, &p),
+        pandablack::format(NOTE_OF_AN_IMAGE, &p),
         Outcome::Formatted {
             by_checks: true,
             ..
@@ -236,31 +244,22 @@ fn tables_keep_their_syntax() {
     assert_eq!(pandablack::format(pipe, &p), Outcome::Unchanged);
 }
 
-/// A pipe table that cannot stay one: read without table_width_attributes
-/// and without the table-widths normalization, a row longer than the
-/// columns gives it widths, which only a grid table holds, drawn with
-/// other widths: rejected for the widths, as before table_syntax. Its mark
-/// changes too (`pipe`, then `grid`), but the checks, which render what
-/// pandoc would, do not see it.
+/// A pipe table with a row longer than the columns: read without
+/// table_width_attributes and without the table-widths normalization, pfm
+/// (on commonmark_x's base since pandadown#77) gives it no widths, as
+/// commonmark_x does, so it stays a pipe table and is not rejected.
 #[test]
-fn a_pipe_table_with_widths_is_rejected_for_its_widths_only() {
+fn a_pipe_table_with_a_long_row_stays_a_pipe_table() {
     let p = profile(
         "- normalize: []\n  check: [source, html]\n  pandoc: {from: pfm-table_width_attributes, wrap: preserve}\n",
     );
     let long = "x".repeat(90);
     let text = format!("| a | b |\n|---|---|\n| 1 | {long} |\n");
-    let Outcome::Rejected(r) = pandablack::format(&text, &p) else {
-        panic!()
+    let out = match pandablack::format(&text, &p) {
+        Outcome::Unchanged => text.clone(),
+        Outcome::Formatted { text, .. } => text,
+        other => panic!("{other:?}"),
     };
-    for f in &r.failed {
-        assert!(
-            !f.before.contains("table-syntax") && !f.after.contains("table-syntax"),
-            "{f:?}"
-        );
-    }
-    let html = r.failed.iter().find(|f| f.check == Check::Html).unwrap();
-    assert!(
-        html.before.contains("width: 50%") && html.after.contains("width: 95%"),
-        "{html:?}"
-    );
+    assert!(out.starts_with("| a"), "{out}");
+    assert!(!out.contains("+---"), "{out}");
 }

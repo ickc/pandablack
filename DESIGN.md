@@ -285,5 +285,8 @@ goes through the checks): 0.3 MB in 0.04 s (2,828 edits), 1.1 MB in
 0.19 s, 4.2 MB in 0.75 s: linear.
 
 A rejection seen: a note in a metadata field (`title: a^[note]` in pfm),
-which pandadown's writer does not write back (a limit it records); both
-checks see it, and the line is the title's.
+which pandadown's writer did not write back; both checks saw it, and the
+line was the title's. Since pandadown#77 the writer writes it back, so the
+tests take a note whose only content is an image (`a^[![b](c.png)]`),
+which the writer writes as a figure (a limit pandadown records): writing
+it again gives the same text, so only the HTML check sees it.
