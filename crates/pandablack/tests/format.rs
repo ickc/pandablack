@@ -61,42 +61,42 @@ fn formatted_by_the_checks() {
     assert!(by_checks);
 }
 
-/// A note whose only content is an image: pandadown's pfm writer writes
-/// it as a note definition, where an image alone is a figure (a known
-/// limit of the writer). Writing it again gives the same text, so the
-/// source check passes; the HTML check sees the figure.
-const NOTE_OF_AN_IMAGE: &str = "x\n\na^[![b](c.png)]\n";
+/// Emphasis inside emphasis that opens mid-word: one of what pandadown's
+/// pfm writer cannot write (its DESIGN's closed list, entry 12). Writing
+/// it again gives the same text, so the source check passes; the HTML
+/// check sees the emphasis nested otherwise.
+const NESTED_EMPHASIS: &str = "x\n\no*b***b*o*\n";
 
 #[test]
 fn rejected() {
     let p = profile("- check: [source, html]\n  pandoc: {from: pfm-smart}\n");
-    let Outcome::Rejected(r) = pandablack::format(NOTE_OF_AN_IMAGE, &p) else {
+    let Outcome::Rejected(r) = pandablack::format(NESTED_EMPHASIS, &p) else {
         panic!()
     };
     let failed: Vec<Check> = r.failed.iter().map(|f| f.check).collect();
     assert_eq!(failed, [Check::Html]);
-    assert_eq!(r.line, 3, "the note's line");
+    assert_eq!(r.line, 3, "the paragraph's line");
     assert!(
-        r.failed[0].before.contains("footnote-ref") && r.failed[0].after.contains("<figure"),
+        r.failed[0].before.contains("<em>") && r.failed[0].before != r.failed[0].after,
         "{:?}",
         r.failed[0]
     );
     // the source check alone accepts it
     let p = profile("- check: [source]\n  pandoc: {from: pfm-smart}\n");
     assert!(matches!(
-        pandablack::format(NOTE_OF_AN_IMAGE, &p),
+        pandablack::format(NESTED_EMPHASIS, &p),
         Outcome::Formatted { .. }
     ));
     // one check alone fails alone
     let p = profile("- check: [html]\n  pandoc: {from: pfm-smart}\n");
-    let Outcome::Rejected(r) = pandablack::format(NOTE_OF_AN_IMAGE, &p) else {
+    let Outcome::Rejected(r) = pandablack::format(NESTED_EMPHASIS, &p) else {
         panic!()
     };
     assert_eq!(r.failed.len(), 1);
     // no checks: anything is accepted
     let p = profile("- check: []\n  pandoc: {from: pfm-smart}\n");
     assert!(matches!(
-        pandablack::format(NOTE_OF_AN_IMAGE, &p),
+        pandablack::format(NESTED_EMPHASIS, &p),
         Outcome::Formatted {
             by_checks: true,
             ..

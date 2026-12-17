@@ -288,5 +288,8 @@ A rejection seen: a note in a metadata field (`title: a^[note]` in pfm),
 which pandadown's writer did not write back; both checks saw it, and the
 line was the title's. Since pandadown#77 the writer writes it back, so the
 tests take a note whose only content is an image (`a^[![b](c.png)]`),
-which the writer writes as a figure (a limit pandadown records): writing
-it again gives the same text, so only the HTML check sees it.
+which the writer wrote as a figure; since pandadown#99 it writes that
+back too, so the tests take emphasis inside emphasis that opens mid-word
+(`o*b***b*o*`, on the closed list of what pandadown's writer cannot
+write): writing it again gives the same text, so only the HTML check
+sees it.
