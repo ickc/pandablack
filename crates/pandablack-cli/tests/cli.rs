@@ -6,9 +6,9 @@ use std::process::{Command, Stdio};
 
 /// Unformatted: a setext heading.
 const BAD: &str = "Some *text*\n===\n";
-/// Rejected: a note whose only content is an image is written back as a
-/// figure (a known limit of pandadown's pfm writer); the HTML check sees it.
-const REJECTED: &str = "x\n\na^[![b](c.png)]\n";
+/// Rejected: emphasis inside emphasis that opens mid-word, which pandadown's
+/// pfm writer cannot write (its closed list, entry 12); the HTML check sees it.
+const REJECTED: &str = "x\n\no*b***b*o*\n";
 const CONFIG: &str = "- paths: [docs]\n  check: [source, html]\n  pandoc:\n    from: pfm-smart\n    wrap: preserve\n";
 
 struct Env {
