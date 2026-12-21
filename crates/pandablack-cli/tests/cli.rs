@@ -70,6 +70,8 @@ impl Env {
             .env("HOME", &self.dir)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            // (this repository, which ignores target/, is not the test's)
+            .env("GIT_CEILING_DIRECTORIES", self.dir.parent().unwrap())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -535,6 +537,7 @@ fn the_cache() {
         .arg("--check")
         .current_dir(&e.dir)
         .env("XDG_CACHE_HOME", blocked.join("x"))
+        .env("GIT_CEILING_DIRECTORIES", e.dir.parent().unwrap())
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));

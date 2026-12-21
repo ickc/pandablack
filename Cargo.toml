@@ -14,6 +14,6 @@ repository = "https://github.com/ickc/pandablack"
 # beside this repository (a path dependency, as the editor has it)
 pandadown = { path = "../pandadown" }
 # at exactly pandadown's revision, so that the AST's types are one
-panir = { git = "https://github.com/ickc/panir", rev = "8a30dfe9658db1e5af369eebed38e513cad24b6c" }
+panir = { git = "https://github.com/ickc/panir", rev = "bc3c8bfa9e43809e33b6cde6dbc8aa209dfb44cb" }
 # YAML 1.2 events (MIT OR Apache-2.0), which pandadown already reads with
 saphyr-parser = "0.3"
