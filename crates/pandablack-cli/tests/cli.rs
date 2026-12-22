@@ -646,3 +646,18 @@ fn a_link_in_a_listing_is_not_followed() {
         assert!(r.err.contains("1 file reformatted"), "{}", r.err);
     }
 }
+
+#[test]
+fn verbose_says_that_metadata_is_kept() {
+    let e = basic("kept", false);
+    e.write("docs/b.md", "---\ntitle: a # why\n---\n\n* b\n");
+    let r = e.run(&["-v", "--check", "--no-cache", "docs/b.md"]);
+    assert!(
+        r.err
+            .contains("would reformat docs/b.md\n  the YAML metadata block is kept as typed"),
+        "{}",
+        r.err
+    );
+    let r = e.run(&["--check", "--no-cache", "docs/b.md"]);
+    assert!(!r.err.contains("kept as typed"), "{}", r.err);
+}

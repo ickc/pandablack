@@ -32,6 +32,9 @@ pub enum Outcome {
         /// Accepted by the checks rather than by the same AST (for a
         /// verbose report).
         by_checks: bool,
+        /// The YAML metadata block is as it was typed: it holds what
+        /// writing it again would lose (a comment, a number's type).
+        metadata_kept: bool,
     },
     /// The formatted text would read differently: the original is kept.
     Rejected(Rejection),
@@ -66,8 +69,10 @@ pub struct CheckFailure {
 /// and linear in the text's length (reading and writing are; the edits
 /// are about linear).
 pub fn format(text: &str, profile: &Profile) -> Outcome {
-    let a = read(&source_text(text), profile);
-    let written = write(&a, profile);
+    let source = source_text(text);
+    let a = read(&source, profile);
+    let kept = kept_block(&source, &a, profile);
+    let written = write_keeping(&a, kept, profile);
     let out = with_eol(&written, profile);
     if out == text {
         return Outcome::Unchanged;
@@ -75,7 +80,7 @@ pub fn format(text: &str, profile: &Profile) -> Outcome {
     let a2 = read(&written, profile);
     let by_checks = a != a2;
     if by_checks {
-        let failed = judge(&a, &a2, &written, profile);
+        let failed = judge(&a, &a2, &written, kept, profile);
         if !failed.is_empty() {
             let line = first_place(text, &written, &out, profile);
             return Outcome::Rejected(Rejection { failed, line });
@@ -86,7 +91,53 @@ pub fn format(text: &str, profile: &Profile) -> Outcome {
         text: out,
         edits,
         by_checks,
+        metadata_kept: kept.is_some(),
     }
+}
+
+/// The YAML metadata block, with its delimiters, if it is to be kept as it
+/// was typed: where writing it again would lose what a YAML reader sees and
+/// the AST does not have, a comment, an anchor, a tag, a value's type
+/// (`toc-depth: 5`, a number, is `"5"` in pandoc's metadata).
+fn kept_block<'a>(source: &'a str, doc: &Pandoc, profile: &Profile) -> Option<&'a str> {
+    let n = pandadown::metadata_block(source, &profile.read_options())?;
+    let block = lines_of(source, n);
+    let mut meta = Pandoc::new(Vec::new());
+    meta.meta = doc.meta.clone();
+    let written = write(&meta, profile);
+    let same = crate::yaml::same_but_layout(inside(block), inside(&written));
+    (!same).then_some(block)
+}
+
+/// The first `n` lines, with their line endings.
+fn lines_of(text: &str, n: usize) -> &str {
+    let end = text.match_indices('\n').nth(n - 1).map(|(i, _)| i + 1);
+    &text[..end.unwrap_or(text.len())]
+}
+
+/// A metadata block without its first and last lines.
+fn inside(block: &str) -> &str {
+    let from = block.find('\n').map_or(block.len(), |i| i + 1);
+    let rest = &block[from..];
+    let to = rest.trim_end_matches('\n').rfind('\n').map_or(0, |i| i + 1);
+    &rest[..to]
+}
+
+/// Write, with the metadata block as `kept`, if there is one.
+fn write_keeping(doc: &Pandoc, kept: Option<&str>, profile: &Profile) -> String {
+    let Some(block) = kept else {
+        return write(doc, profile);
+    };
+    let body = write(&Pandoc::new(doc.blocks.clone()), profile);
+    let mut out = block.to_owned();
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    if !body.is_empty() {
+        out.push('\n');
+        out.push_str(&body);
+    }
+    out
 }
 
 /// The text as the `pandoc` command reads it: without a byte order mark,
@@ -172,11 +223,17 @@ fn with_eol(text: &str, profile: &Profile) -> String {
 
 /// The checks that render the two documents differently (`written` is
 /// `write(a)`, which the `source` check compares with `write(a2)`).
-fn judge(a: &Pandoc, a2: &Pandoc, written: &str, profile: &Profile) -> Vec<CheckFailure> {
+fn judge(
+    a: &Pandoc,
+    a2: &Pandoc,
+    written: &str,
+    kept: Option<&str>,
+    profile: &Profile,
+) -> Vec<CheckFailure> {
     let mut failed = Vec::new();
     for &check in &profile.checks {
         let (before, after) = match check {
-            Check::Source => (written.to_owned(), write(a2, profile)),
+            Check::Source => (written.to_owned(), write_keeping(a2, kept, profile)),
             Check::Html => (
                 render_html(&unrecorded(a, profile)),
                 render_html(&unrecorded(a2, profile)),
@@ -366,8 +423,8 @@ mod tests {
         let p = Profile::recommended("pfm-table_width_attributes").unwrap();
         let wide = "+---+------------------------------------------------------------------------+\n| a | b                                                                      |\n+===+========================================================================+\n| x | y                                                                      |\n+---+------------------------------------------------------------------------+\n";
         let narrow = "| a | b |\n|---|---|\n| x | y |\n";
-        let original = format!("{wide}\nsame\n\n<!-- -->\n\nold\n");
+        let original = format!("{wide}\nsame\n\nold\n");
         let written = format!("{narrow}\nsame\n\nnew\n");
-        assert_eq!(first_place(&original, &written, &written, &p), 11);
+        assert_eq!(first_place(&original, &written, &written, &p), 9);
     }
 }

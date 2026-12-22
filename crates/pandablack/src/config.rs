@@ -678,11 +678,13 @@ fn profile(
 
     let widths_stated = reader.is_pfm() && reader.has(Extension::TableWidthAttributes);
     let normalize = match normalize_raw {
-        None => Normalization::ALL
-            .into_iter()
-            // (the default: all that apply)
-            .filter(|n| !(widths_stated && *n == Normalization::TableWidths))
-            .collect(),
+        // pfm's writer writes back what the others would drop: nothing
+        // the text has is lost unless the profile asks for it
+        // (a grid table's widths, where nothing states them, are its
+        // dashes', which are drawn again)
+        None if widths_stated => vec![Normalization::DivBareText],
+        None if reader.is_pfm() => vec![Normalization::TableWidths, Normalization::DivBareText],
+        None => Normalization::ALL.to_vec(),
         Some(names) => {
             let mut ns = Vec::new();
             for n in &names {

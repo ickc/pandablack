@@ -124,12 +124,16 @@ fn every_key() {
 fn pfm() {
     let p = one("- pandoc: {from: pfm-smart}\n");
     assert!(p.reader.is_pfm());
-    // table_width_attributes (pfm's default) states widths: the default
-    // normalizations leave widths alone
-    assert!(!p.normalize.contains(&Normalization::TableWidths));
-    assert_eq!(p.normalize.len(), 4);
+    // by default nothing the text has is dropped; widths go only where
+    // table_width_attributes (pfm's default) does not state them
+    assert_eq!(p.normalize, [Normalization::DivBareText]);
     let p = one("- pandoc: {from: pfm-table_width_attributes}\n");
-    assert_eq!(p.normalize, Normalization::ALL);
+    assert_eq!(
+        p.normalize,
+        [Normalization::TableWidths, Normalization::DivBareText]
+    );
+    let x = one("- pandoc: {from: commonmark_x}\n");
+    assert_eq!(x.normalize, Normalization::ALL);
     // table_syntax: on in every pfm profile, reading and writing; not a
     // name a configuration gives; the CommonMark readings without it; the
     // profile's extensions as written

@@ -17,6 +17,7 @@ pub enum Out {
         old: String,
         new: String,
         by_checks: bool,
+        metadata_kept: bool,
     },
     Rejected(Rejection),
     Failed(String),
@@ -53,11 +54,13 @@ fn format_text(raw: &[u8], profile: &Profile) -> Out {
         Ok(Outcome::Formatted {
             text: new,
             by_checks,
+            metadata_kept,
             ..
         }) => Out::Changed {
             old: text.to_owned(),
             new,
             by_checks,
+            metadata_kept,
         },
         Ok(Outcome::Rejected(r)) => Out::Rejected(r),
         Err(_) => Out::Failed("internal error (a panic)".into()),
@@ -207,7 +210,11 @@ fn report(opts: &Opts, name: &str, out: &Out, verbose: bool) {
                 err_line(&format!("unchanged {name}"));
             }
         }
-        Out::Changed { by_checks, .. } => {
+        Out::Changed {
+            by_checks,
+            metadata_kept,
+            ..
+        } => {
             err_line(&format!(
                 "{} {name}",
                 if dry { "would reformat" } else { "reformatted" }
@@ -215,6 +222,11 @@ fn report(opts: &Opts, name: &str, out: &Out, verbose: bool) {
             if *by_checks && verbose {
                 err_line(
                     "  the formatted text parses differently, but every check renders it the same",
+                );
+            }
+            if *metadata_kept && verbose {
+                err_line(
+                    "  the YAML metadata block is kept as typed (formatting would lose a comment or a value's type)",
                 );
             }
         }
