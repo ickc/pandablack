@@ -212,6 +212,25 @@ fn deterministic() {
     assert_eq!(pandablack::format(text, &p), pandablack::format(text, &p));
 }
 
+/// Notes, reference links and examples keep their labels, and an identifier
+/// typed stays (pandadown's source_syntax, on in every pfm profile): the
+/// same AST, labels included, so no check is needed; nothing of it is in
+/// what is written.
+#[test]
+fn labels_are_kept() {
+    let text = "A[^why], b^[inline] and [the manual][man].\n\n[^why]: The reason.\n\n\
+                # Results {#results}\n\n(@good) It works.\n\nAs (@good) shows[^2].\n\n\
+                [^2]: At the end.\n\n[man]: https://example.org \"The manual\"\n";
+    // (the item is no div with bare text, though its label is a div's)
+    for from in ["pfm", "pfm-smart"] {
+        let p = Profile::recommended(from).unwrap();
+        assert_eq!(pandablack::format(text, &p), Outcome::Unchanged, "{from}");
+        let (out, by_checks) = formatted("*  a[^x] [B][]\n\n[^x]:   X\n\n[b]:   /b\n", &p);
+        assert_eq!(out, "- a[^x] [B]\n\n[^x]: X\n\n[b]: /b\n", "{from}");
+        assert!(!by_checks);
+    }
+}
+
 /// pfm's tables keep their syntax (pandadown's table_syntax, on in every
 /// pfm profile): a grid table that fits a pipe table stays a grid table,
 /// a pipe table a pipe table; each is formatted in its own syntax.

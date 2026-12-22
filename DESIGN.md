@@ -93,6 +93,12 @@ Decisions:
   read and render without the attribute; only the guard's comparison of
   the ASTs has it. The CommonMark
   readings have no grid tables and no such extension.
+- **pfm's labels are kept** (Kolen's, 2026-12-22): every pfm profile
+  also has pandadown's `source_syntax` on, as `table_syntax` and by the
+  same rules: the labels of notes, reference links and examples, where a
+  note was defined, and an identifier typed are attributes in both
+  readings of the guard, never written, not a name for `from` or `to`,
+  and off in the checks' renders (`pandadown::remove_source_marks`).
 - **`eol: native`** is decided when the library is built (CRLF on
   Windows), as pandoc's is the platform's.
 - `to` must be `from`'s format; only its extensions may differ (panblack's

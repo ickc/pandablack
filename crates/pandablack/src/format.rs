@@ -252,24 +252,15 @@ fn judge(
 }
 
 /// The document without what pandablack's own reading records and
-/// pandoc's does not: pfm tables' `table-syntax` (pandadown's
-/// table_syntax, [`Profile::reading`]). The checks render what pandoc
-/// would; the guard's own comparison of the ASTs keeps it.
+/// pandoc's does not: the source's labels and tables' syntax (pandadown's
+/// source_syntax and table_syntax, [`Profile::reading`]). The checks render
+/// what pandoc would; the guard's own comparison of the ASTs keeps them.
 fn unrecorded<'a>(doc: &'a Pandoc, profile: &Profile) -> std::borrow::Cow<'a, Pandoc> {
     if profile.reading() == profile.reader {
         return std::borrow::Cow::Borrowed(doc);
     }
-    struct Unmark;
-    impl VisitMut for Unmark {
-        fn visit_block(&mut self, b: &mut Block) {
-            if let Block::Table(t) = b {
-                t.attr.attributes.retain(|(k, _)| k != "table-syntax");
-            }
-            panir::walk_block(self, b);
-        }
-    }
     let mut doc = doc.clone();
-    Unmark.visit_pandoc(&mut doc);
+    pandadown::remove_source_marks(&mut doc);
     std::borrow::Cow::Owned(doc)
 }
 

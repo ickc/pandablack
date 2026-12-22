@@ -134,12 +134,18 @@ fn pfm() {
     );
     let x = one("- pandoc: {from: commonmark_x}\n");
     assert_eq!(x.normalize, Normalization::ALL);
-    // table_syntax: on in every pfm profile, reading and writing; not a
-    // name a configuration gives; the CommonMark readings without it; the
+    // source_syntax and table_syntax: on in every pfm profile, reading and
+    // writing; not names a configuration gives; the CommonMark readings without it; the
     // profile's extensions as written
     assert!(p.reading().has(Extension::TableSyntax) && p.writing().has(Extension::TableSyntax));
     assert!(!p.reader.has(Extension::TableSyntax) && !p.writer.has(Extension::TableSyntax));
-    assert_eq!(p.reading(), p.reader.with(Extension::TableSyntax));
+    assert!(p.reading().has(Extension::SourceSyntax) && p.writing().has(Extension::SourceSyntax));
+    assert_eq!(
+        p.reading(),
+        p.reader
+            .with(Extension::SourceSyntax)
+            .with(Extension::TableSyntax)
+    );
     let p = one("- pandoc: {from: pfm, to: pfm-smart}\n");
     assert!(p.reading().has(Extension::TableSyntax) && p.writing().has(Extension::TableSyntax));
     assert!(!p.writing().has(Extension::Smart));
@@ -147,13 +153,12 @@ fn pfm() {
         "from: pfm+table_syntax",
         "from: pfm-table_syntax",
         "from: pfm, to: pfm-table_syntax",
+        "from: pfm+source_syntax",
+        "from: pfm, to: pfm-source_syntax",
     ] {
         let e = err(&format!("- paths: [notes]\n  pandoc: {{{spec}}}\n"));
         assert_eq!(e.kind, ErrorKind::Invalid, "{spec}");
-        assert!(
-            e.to_string().contains("table_syntax is pandablack's own"),
-            "{e}"
-        );
+        assert!(e.to_string().contains("_syntax is pandablack's own"), "{e}");
     }
     let p = one("- pandoc: {from: commonmark_x}\n");
     assert_eq!((p.reading(), p.writing()), (p.reader, p.writer));
