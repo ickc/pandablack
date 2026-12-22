@@ -39,6 +39,7 @@ pub enum Outcome {
 
 /// Why a text was not formatted.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Rejection {
     /// The checks that failed, each with what it rendered.
     pub failed: Vec<CheckFailure>,
@@ -48,6 +49,7 @@ pub struct Rejection {
 
 /// A check that rendered the original and the formatted text differently.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CheckFailure {
     pub check: Check,
     /// The renders, surrounding white space stripped.
