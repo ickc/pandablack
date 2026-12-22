@@ -81,6 +81,7 @@ fn corpus() {
                     text: formatted,
                     edits,
                     by_checks,
+                    ..
                 } => {
                     if by_checks {
                         c.by_checks += 1;

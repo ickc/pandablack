@@ -91,6 +91,118 @@ fn scan_error(e: &ScanError) -> String {
     )
 }
 
+/// Do two texts say the same to a YAML reader, so that writing the one as
+/// the other changes its layout only: the same values, of the same types,
+/// under the same keys in the same order; and has the first no comment, no
+/// anchor, no tag and no quoted date, which the second would lose?
+pub(crate) fn same_but_layout(old: &str, new: &str) -> bool {
+    let bare = match has_extras(old) {
+        Ok(extras) => !extras,
+        Err(_) => false,
+    };
+    let same = |a: &Option<Node>, b: &Option<Node>| match (a, b) {
+        (Some(a), Some(b)) => same_value(&a.value, &b.value),
+        (None, None) => true,
+        _ => false,
+    };
+    bare && matches!((parse(old), parse(new)), (Ok(a), Ok(b)) if same(&a, &b))
+}
+
+fn same_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Seq(a), Value::Seq(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_value(&a.value, &b.value))
+        }
+        (Value::Map(a), Value::Map(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|((j, a), (k, b))| j == k && same_value(&a.value, &b.value))
+        }
+        // (a final line ending is not in the metadata either)
+        (Value::Str(a), Value::Str(b)) => a.trim_end_matches('\n') == b.trim_end_matches('\n'),
+        (Value::Map(_) | Value::Seq(_), _) | (_, Value::Map(_) | Value::Seq(_)) => false,
+        (a, b) => a == b,
+    }
+}
+
+/// A date, which YAML 1.1's readers take for one, not for text, unless it
+/// is quoted (`2026-12-22`, and with a time after it).
+fn is_date(s: &str) -> bool {
+    let mut parts = s.splitn(3, '-');
+    let digits = |p: &str| p.bytes().all(|c| c.is_ascii_digit());
+    let (y, m, d) = (parts.next(), parts.next(), parts.next());
+    let day = |d: &str| {
+        let n = d.bytes().take_while(u8::is_ascii_digit).count();
+        (1..=2).contains(&n)
+            && matches!(d.as_bytes().get(n), None | Some(b' ' | b'\t' | b'T' | b't'))
+    };
+    y.is_some_and(|y| y.len() == 4 && digits(y))
+        && m.is_some_and(|m| (1..=2).contains(&m.len()) && digits(m))
+        && d.is_some_and(day)
+}
+
+/// Has the YAML a comment, an anchor, an alias, a tag or a quoted date (the
+/// writer takes its quotes off, as pandoc's does)? A comment is a
+/// `#` first on a line or after white space, outside every scalar, as the
+/// scanner finds them (a block scalar's span begins after its first line,
+/// which may end in a comment).
+fn has_extras(text: &str) -> Result<bool, ScanError> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut at = 0;
+    // is there a comment from `at` to `to`, which no scalar is in?
+    let comment = |at: usize, to: usize| {
+        (at..to.min(chars.len()))
+            .any(|i| chars[i] == '#' && (i == 0 || chars[i - 1].is_whitespace()))
+    };
+    for ev in Parser::new_from_str(text) {
+        let (ev, span) = ev?;
+        match ev {
+            Event::Alias(_) => return Ok(true),
+            Event::SequenceStart(anchor, tag) | Event::MappingStart(anchor, tag)
+                if anchor != 0 || tag.is_some() =>
+            {
+                return Ok(true);
+            }
+            Event::Scalar(s, style, anchor, tag) => {
+                let quoted = matches!(style, ScalarStyle::SingleQuoted | ScalarStyle::DoubleQuoted);
+                if anchor != 0 || tag.is_some() || quoted && is_date(&s) {
+                    return Ok(true);
+                }
+                let (start, mut end) = (span.start.index(), span.end.index().min(chars.len()));
+                if comment(at, start) {
+                    return Ok(true);
+                }
+                if quoted {
+                    // (a quoted scalar's span goes on after its quote)
+                    end = end_of_quoted(&chars, start);
+                }
+                at = end.max(at);
+            }
+            _ => {}
+        }
+    }
+    Ok(comment(at, chars.len()))
+}
+
+/// Where a quoted scalar that starts at `start` ends, after its quote.
+fn end_of_quoted(chars: &[char], start: usize) -> usize {
+    let Some(&quote) = chars.get(start) else {
+        return start;
+    };
+    let mut i = start + 1;
+    while i < chars.len() {
+        match chars[i] {
+            '\\' if quote == '"' => i += 1,
+            c if c == quote && quote == '\'' && chars.get(i + 1) == Some(&'\'') => i += 1,
+            c if c == quote => return i + 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    chars.len()
+}
+
 struct Reader<'a, I: Iterator<Item = (Event<'a>, Span)>> {
     events: std::iter::Peekable<I>,
     anchors: Vec<Option<Node>>,
@@ -344,5 +456,83 @@ mod tests {
         };
         assert_eq!(xs[0].value, Value::Int(1));
         assert_eq!(v("!!str 72"), Value::Str("72".into()));
+    }
+}
+
+#[cfg(test)]
+mod layout {
+    use super::{has_extras, same_but_layout};
+
+    /// Comments, and what looks like one; each checked against its
+    /// definition too: what is taken out and leaves the same values.
+    #[test]
+    fn comments() {
+        let with = [
+            "# a\nb: c\n",
+            "b: c # d\n",
+            "b: c\n# d\n",
+            "b: | # d\n  c\n",
+            "b: |\n  c\n# d\n",
+            "b: |\n  c\n # d\n",
+            "b: >-\n  c\n\n# d\ne: f\n",
+            "b: [c, # d\n  e]\n",
+            "b: \"c\" # d\n",
+            "b: 'c'\t# d\n",
+            "b:\n  - c\n  # d\n  - e\n",
+            "b: ü # d\n",
+            "b: # d\n  c\n",
+            "# d\n",
+        ];
+        for t in with {
+            assert_eq!(has_extras(t).ok(), Some(true), "{t:?}");
+        }
+        let without = [
+            "b: c\n",
+            "b: c#d\n",
+            "b: \"c # d\"\n",
+            "b: 'c # d'\n",
+            "b: |\n  c # d\n  # e\n",
+            "b: |\n  # e\n",
+            "b: |\n\n  # e\nc: d\n",
+            "b: >\n  ü\n  # e\n",
+            "b: |2\n  # e\n",
+            "b: \"c\n  # d\"\n",
+            "http://a.b/#c: d#e\n",
+            "",
+        ];
+        for t in without {
+            assert_eq!(has_extras(t).ok(), Some(false), "{t:?}");
+        }
+        assert_eq!(has_extras("a: \"2026-12-22\"\n").ok(), Some(true));
+        assert_eq!(
+            has_extras("a: 2026-12-22\nb: '2026-12'\n").ok(),
+            Some(false)
+        );
+        for t in ["a: &x b\nc: *x\n", "a: !!str 1\n", "a: &x [b]\n"] {
+            assert_eq!(has_extras(t).ok(), Some(true), "{t:?}");
+        }
+    }
+
+    #[test]
+    fn layout() {
+        for (a, b) in [
+            ("a: [b, c]\n", "a:\n  - b\n  - c\n"),
+            ("a: 'b'\n", "a: b\n"),
+            ("a: \"b\n\n  \"\n", "a: |\n  b\n"),
+            ("a: true\n", "a: true\n"),
+            ("", ""),
+        ] {
+            assert!(same_but_layout(a, b), "{a:?} {b:?}");
+        }
+        for (a, b) in [
+            ("a: 5\n", "a: \"5\"\n"),
+            ("a: 2.0\n", "a: \"2\"\n"),
+            ("a: b\\*\n", "a: b\\\\*\n"),
+            ("a: b\nc_: d\n", "a: b\n"),
+            ("a: b\nc: d\n", "c: d\na: b\n"),
+            ("a: b # c\n", "a: b\n"),
+        ] {
+            assert!(!same_but_layout(a, b), "{a:?} {b:?}");
+        }
     }
 }

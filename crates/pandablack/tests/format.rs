@@ -16,6 +16,7 @@ fn formatted(text: &str, p: &Profile) -> (String, bool) {
             text: out,
             edits,
             by_checks,
+            ..
         } => {
             assert_eq!(
                 pandablack::apply(text, &edits),
@@ -262,4 +263,60 @@ fn a_pipe_table_with_a_long_row_stays_a_pipe_table() {
     };
     assert!(out.starts_with("| a"), "{out}");
     assert!(!out.contains("+---"), "{out}");
+}
+
+/// pfm by default: what the text has stays (blank lines in code, line
+/// endings in a grid table's cells, comments).
+#[test]
+fn pfm_drops_nothing() {
+    let p = Profile::recommended("pfm-smart").unwrap();
+    for text in [
+        "```\n\ncode\n\n```\n",
+        "- a\n\n<!-- -->\n\n- b\n",
+        "+-----+---+\n| a   | b |\n| two |   |\n+=====+===+\n| 1   | 2 |\n+-----+---+\n",
+    ] {
+        assert_eq!(pandablack::format(text, &p), Outcome::Unchanged, "{text}");
+    }
+}
+
+/// The metadata block is written again only where that changes its layout
+/// alone: a comment, a number, a quoted date stay with the whole block.
+#[test]
+fn metadata() {
+    let p = Profile::recommended("pfm-smart").unwrap();
+    let of = |text: &str| match pandablack::format(text, &p) {
+        Outcome::Formatted {
+            text: out,
+            metadata_kept,
+            edits,
+            ..
+        } => {
+            assert_eq!(pandablack::apply(text, &edits), out);
+            assert_eq!(pandablack::format(&out, &p), Outcome::Unchanged, "{out}");
+            (out, metadata_kept)
+        }
+        other => panic!("{text:?}: {other:?}"),
+    };
+    for block in [
+        "---\n# mine\ntitle:   'x'   # why\ntags: [a,b]\n---\n",
+        "---\ntags: [a,b]\n\ntoc-depth: 5\n...\n",
+        "---\ntags: [a,b]\nversion: 2.0\n--- \n",
+        "---\ndate:  '2026-12-22'\n---\n",
+        "---\nbase: &x [a]\nmore: *x\n---\n",
+        "---\n# only a comment\n---\n",
+    ] {
+        let (out, kept) = of(&format!("{block}Text\n====\n"));
+        assert_eq!(out, format!("{block}\n# Text\n"));
+        assert!(kept);
+        assert_eq!(pandablack::format(block, &p), Outcome::Unchanged, "{block}");
+    }
+    let (out, kept) = of("---\ntitle:   'a # b'\ntags: [a,b]\ndate: 2026-12-22\n...\n\nx\n");
+    assert_eq!(
+        out,
+        "---\ntitle: \"a # b\"\ntags:\n  - a\n  - b\ndate: 2026-12-22\n---\n\nx\n"
+    );
+    assert!(!kept);
+    // a block that is no metadata is text
+    let (out, kept) = of("---\n\n# a\n* b\n");
+    assert_eq!((out.as_str(), kept), ("---\n\n# a\n\n- b\n", false));
 }
