@@ -98,8 +98,8 @@ pub struct Profile {
     pub from: String,
     /// The writing, as written (`from` if not given).
     pub to: String,
-    /// `from`'s extensions, as written (reading adds pfm's table_syntax:
-    /// [`Profile::reading`]).
+    /// `from`'s extensions, as written (reading adds pfm's source_syntax
+    /// and table_syntax: [`Profile::reading`]).
     pub reader: Extensions,
     /// `to`'s extensions, as written ([`Profile::writing`]).
     pub writer: Extensions,
@@ -304,10 +304,11 @@ fn components(path: &str) -> Option<Vec<&str>> {
     Some(out)
 }
 
-/// pfm's extensions with table_syntax on; the others' as they are.
-fn with_table_syntax(e: Extensions) -> Extensions {
+/// pfm's extensions with source_syntax and table_syntax on; the others' as
+/// they are.
+fn with_source(e: Extensions) -> Extensions {
     match e.is_pfm() {
-        true => e.with(Extension::TableSyntax),
+        true => e.with(Extension::SourceSyntax).with(Extension::TableSyntax),
         false => e,
     }
 }
@@ -349,17 +350,18 @@ impl Profile {
     }
 
     /// The extensions to read with: the profile's, and in pfm pandadown's
-    /// table_syntax, so that a table keeps the syntax it was written in
-    /// (a grid table that fits a pipe table stays a grid table). Both
-    /// readings of the guard have it.
+    /// source_syntax, so that notes, reference links and examples keep
+    /// their labels, and table_syntax, so that a table keeps the syntax it
+    /// was written in (a grid table that fits a pipe table stays a grid
+    /// table). Both readings of the guard have them.
     pub fn reading(&self) -> Extensions {
-        with_table_syntax(self.reader)
+        with_source(self.reader)
     }
 
     /// The extensions to write with: the profile's, and in pfm
-    /// table_syntax (as [`Profile::reading`]).
+    /// source_syntax and table_syntax (as [`Profile::reading`]).
     pub fn writing(&self) -> Extensions {
-        with_table_syntax(self.writer)
+        with_source(self.writer)
     }
 
     /// The options to read with (with [`Profile::reading`]).
@@ -641,13 +643,22 @@ fn profile(
         )));
     }
     let writer = Extensions::from_format(&to).map_err(|e| ext_error("to", &to, e))?;
-    // pandadown's table_syntax is pandablack's own (`Profile::reading`),
-    // not a name a configuration gives: panblack's pandoc has none
+    // pandadown's source_syntax and table_syntax are pandablack's own
+    // (`Profile::reading`), not names a configuration gives: panblack's
+    // pandoc has neither
     for (key, spec) in [("from", &from), ("to", &to)] {
-        if cx.pfm && spec.contains("table_syntax") {
-            return Err(cx.invalid(format!(
-                "pandoc: {key}: {spec}: table_syntax is pandablack's own, always on for pfm (a table keeps the syntax it was written in); leave it out"
-            )));
+        for (name, what) in [
+            (
+                "source_syntax",
+                "notes, links and examples keep their labels",
+            ),
+            ("table_syntax", "a table keeps the syntax it was written in"),
+        ] {
+            if cx.pfm && spec.contains(name) {
+                return Err(cx.invalid(format!(
+                    "pandoc: {key}: {spec}: {name} is pandablack's own, always on for pfm ({what}); leave it out"
+                )));
+            }
         }
     }
 

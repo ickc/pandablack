@@ -7,9 +7,12 @@ reads as pandoc does (`commonmark`, `commonmark_x`, `gfm`) and for `pfm`.
 Any other format (pandoc's `markdown`, notebooks, ...) is refused, with a
 pointer to panblack, which runs pandoc.
 
-In pfm, a table keeps the syntax it was written in: a pipe table where
-one fits, unless it was written as a grid table (pandadown's
-`table_syntax`, on in every pfm profile).
+In pfm, what pandoc's AST has no place for is kept: the names of notes,
+`[text][ref]` links with their definitions (at the end), example labels,
+an identifier typed, and a grid table (pandadown's `source_syntax` and
+`table_syntax`, on in every pfm profile). A note is defined after the
+paragraph that refers to it, or at the end if it was there. A definition
+that nothing refers to is dropped, and `1. 1. 1.` is numbered `1. 2. 3.`.
 
 One library does the formatting (no input or output of its own); the
 `pandablack` command and editors call it, so the same profile gives the

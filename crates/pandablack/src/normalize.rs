@@ -53,6 +53,15 @@ impl Normalization {
     }
 }
 
+/// Is it no div of the document, but pandadown's source_syntax's
+/// (`Profile::reading`), around an example's or a note's blocks?
+fn holds_a_label(d: &panir::Div) -> bool {
+    d.attr
+        .attributes
+        .iter()
+        .any(|(k, _)| ["example-label", "note-label", "note-syntax"].contains(&k.as_str()))
+}
+
 /// Apply the normalizations (independent of each other: their order and
 /// repetitions do not matter), in the blocks and the metadata.
 pub fn normalize(doc: &mut Pandoc, ns: &[Normalization]) {
@@ -97,7 +106,7 @@ impl<F: Fn(Normalization) -> bool> VisitMut for Pass<F> {
                     c.text = stripped.into();
                 }
             }
-            Block::Div(d) if (self.on)(Normalization::DivBareText) => {
+            Block::Div(d) if (self.on)(Normalization::DivBareText) && !holds_a_label(d) => {
                 for x in &mut d.content {
                     if let Block::Plain(xs) = x {
                         *x = Block::Para(std::mem::take(xs));
