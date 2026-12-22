@@ -11,6 +11,7 @@ use panir::{
 
 /// A normalization, by its name in `normalize:`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Normalization {
     /// Every table column's width becomes the default.
     TableWidths,

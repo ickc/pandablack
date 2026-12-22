@@ -12,6 +12,7 @@ use crate::yaml::{self, Node, Value};
 /// A check: what the original and the formatted text must render the
 /// same as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Check {
     /// The profile's own writer: a second run changes nothing.
     Source,
@@ -30,6 +31,7 @@ impl Check {
 
 /// How raw content (HTML, TeX, `{=format}`) is written back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Raw {
     /// As the writer can write it natively where that reads back alone,
     /// else in the attribute form.
@@ -53,6 +55,7 @@ impl Raw {
 
 /// The line endings written (`eol`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Eol {
     Lf,
     Crlf,
@@ -74,6 +77,7 @@ impl Eol {
 
 /// A profile: which files, and how they are formatted.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Profile {
     /// Its place in the configuration, from 1.
     pub number: usize,
@@ -162,6 +166,7 @@ pub const STARTER_CONFIG: &str = "\
 
 /// Why a configuration was not taken.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ConfigError {
     pub kind: ErrorKind,
     /// The profile it is about, from 1.
@@ -170,6 +175,7 @@ pub struct ConfigError {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ErrorKind {
     /// Not YAML, or not a configuration (an unknown key, a wrong value):
     /// panblack would not take it either.
