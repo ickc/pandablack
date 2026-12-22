@@ -266,7 +266,7 @@ fn tables_keep_their_syntax() {
 
 /// A pipe table with a row longer than the columns: read without
 /// table_width_attributes and without the table-widths normalization, pfm
-/// (on commonmark_x's base since pandadown#77) gives it no widths, as
+/// (on commonmark_x's base) gives it no widths, as
 /// commonmark_x does, so it stays a pipe table and is not rejected.
 #[test]
 fn a_pipe_table_with_a_long_row_stays_a_pipe_table() {

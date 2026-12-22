@@ -364,7 +364,7 @@ fn refusals() {
             "{yaml}"
         );
     }
-    // the proposal's example: the second profile, refused before any file
+    // the second profile, refused before any file
     // is touched, though the first is fine
     let e = err(
         "- paths: [notes]\n  pandoc: {from: gfm}\n- paths: [posts]\n  pandoc:\n    from: markdown\n",

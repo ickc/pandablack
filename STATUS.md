@@ -13,7 +13,7 @@ Last updated 2026-12-22. Why each thing is as it is: DESIGN.md.
 | edits | word by word, apart, applying them gives the formatted text; a unified diff for `--diff` |
 | command | `pandablack` (`crates/pandablack-cli`): `[PATH...]`, `--check`, `--diff`, `--config`, `-j`, `--no-cache`, `-v`, `-`, `--stdin-filename`, `init`, `--version`; reports, exit codes 0 to 3, cache, hooks as panblack's guide says |
 | tests | 25 unit, 8 configuration, 14 format, 1 corpus (67 inputs × 4 flavours × 2 wraps: 0 rejected, all fixed points); 20 command tests (processes on temporary folders); `scripts/ci-local` |
-| oracle | pandoc 3.14 on 399 accepted pairs (with pandadown's writer style, ickc/pandadown#56): the same HTML but for one stated normalization (DESIGN.md) |
+| oracle | pandoc 3.14 on 399 accepted pairs (with pandadown's writer style): the same HTML but for one stated normalization (DESIGN.md) |
 
 ## Known limits
 

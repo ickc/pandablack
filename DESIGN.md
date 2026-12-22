@@ -75,7 +75,7 @@ Decisions:
   lost unless the profile asks for it: an empty comment, a code block's
   blank lines at its ends, a cell's line break stay. In the CommonMark
   flavours the default is all five, as panblack's.
-- **pfm's tables keep their syntax** (Kolen's, 2026-12-15): every pfm
+- **pfm's tables keep their syntax** (decided 2026-12-15): every pfm
   profile (the recommended one and any a configuration makes) reads and
   writes with pandadown's `table_syntax` on, so the style's tables are a
   pipe table where one fits, unless written as a grid table: a grid
@@ -93,7 +93,7 @@ Decisions:
   read and render without the attribute; only the guard's comparison of
   the ASTs has it. The CommonMark
   readings have no grid tables and no such extension.
-- **pfm's labels are kept** (Kolen's, 2026-12-22): every pfm profile
+- **pfm's labels are kept** (decided 2026-12-22): every pfm profile
   also has pandadown's `source_syntax` on, as `table_syntax` and by the
   same rules: the labels of notes, reference links and examples, where a
   note was defined, and an identifier typed are attributes in both
@@ -322,7 +322,7 @@ The oracle (`scripts/oracle.py`): pandoc 3.14 on the original and the
 formatted text of every accepted file in the CommonMark family (rendered
 as the `html` check renders: `--wrap=none`, the metadata and the body).
 Of 399 pairs (401 before pandadown's writer had its formatter's style,
-ickc/pandadown#56, which leaves one more file unchanged), the only
+which leaves one more file unchanged), the only
 exceptions are `pandoc/raw_tex.md` in each of the six runs: a code block's trailing blank line, which the
 `code-block-blank-lines` normalization drops, as stated. (Before carriage
 returns were dropped, `regression.md` also differed: see the guard.)
@@ -334,9 +334,9 @@ goes through the checks): 0.3 MB in 0.04 s (2,828 edits), 1.1 MB in
 
 A rejection seen: a note in a metadata field (`title: a^[note]` in pfm),
 which pandadown's writer did not write back; both checks saw it, and the
-line was the title's. Since pandadown#77 the writer writes it back, so the
+line was the title's. Since then the writer writes it back, so the
 tests take a note whose only content is an image (`a^[![b](c.png)]`),
-which the writer wrote as a figure; since pandadown#99 it writes that
+which the writer wrote as a figure; it now writes that
 back too, so the tests take emphasis inside emphasis that opens mid-word
 (`o*b***b*o*`, on the closed list of what pandadown's writer cannot
 write): writing it again gives the same text, so only the HTML check
