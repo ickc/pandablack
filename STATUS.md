@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-15. Why each thing is as it is: DESIGN.md.
+Last updated 2026-12-22. Why each thing is as it is: DESIGN.md.
 
 ## What works
 
@@ -8,7 +8,8 @@ Last updated 2026-12-15. Why each thing is as it is: DESIGN.md.
 |---|---|
 | configuration | `.panblack.yaml`: every key of panblack's guide, its defaults, unknown keys an error, `defaults:` through the caller's reader; refusals with panblack's pointer for what pandablack cannot honour |
 | `profile_for` | paths, extensions, gitignore-style excludes; a path two profiles cover is an error |
-| `format` | the guard (same AST, else every check; `source` and `html`), the five normalizations, `raw: native`, `attribute`, `auto`, `eol`, input read as pandoc's command reads it; pfm's tables keep their syntax (a grid table stays a grid table: pandadown's `table_syntax`, on in every pfm profile, 2026-12-15) |
+| `format` | the guard (same AST, else every check; `source` and `html`), the five normalizations, `raw: native`, `attribute`, `auto`, `eol`, input read as pandoc's command reads it; pfm's tables keep their syntax (a grid table stays a grid table: pandadown's `table_syntax`, on in every pfm profile, 2026-12-15); pfm's default normalization is `div-bare-text` alone, and a YAML metadata block is kept as typed where writing it would lose a comment or a value's type (2026-12-22) |
+| real documents | 974 of the author's (2026-12-22): none rejected, none changed by a second run (DESIGN.md) |
 | edits | word by word, apart, applying them gives the formatted text; a unified diff for `--diff` |
 | command | `pandablack` (`crates/pandablack-cli`): `[PATH...]`, `--check`, `--diff`, `--config`, `-j`, `--no-cache`, `-v`, `-`, `--stdin-filename`, `init`, `--version`; reports, exit codes 0 to 3, cache, hooks as panblack's guide says |
 | tests | 23 unit, 8 configuration, 12 format, 1 corpus (67 inputs × 4 flavours × 2 wraps: 0 rejected, all fixed points); 19 command tests (processes on temporary folders); `scripts/ci-local` |
@@ -22,8 +23,8 @@ Last updated 2026-12-15. Why each thing is as it is: DESIGN.md.
 - `markdown-headings`, `reference-links`, `reference-location`, `ascii`,
   `indented-code-classes` and `abbreviations` are refused unless they ask
   for what pandadown already does; added when the writer has them.
-- The output is pandadown's writer's, whose style is being decided; the
-  tests check fixed points and ASTs, not bytes.
+- The output is pandadown's writer's (pfm 1.2; pinned there); the tests
+  here check fixed points and ASTs, not bytes.
 - The place of a rejection is found by comparing top-level blocks' HTML:
   it may point to an earlier block when a difference only the guard sees
   (the AST, not the HTML) comes first.
@@ -35,5 +36,5 @@ Last updated 2026-12-15. Why each thing is as it is: DESIGN.md.
 
 ## Next
 
-- Trying the command on real documents; the pre-commit hook form.
-- Fuzzing `format` (fixed points, edits, no panic) and a larger corpus.
+- The pre-commit hook form.
+- Fuzzing `format` (fixed points, edits, no panic).

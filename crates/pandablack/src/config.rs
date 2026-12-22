@@ -315,7 +315,7 @@ fn with_table_syntax(e: Extensions) -> Extensions {
 impl Profile {
     /// The profile for a file without a configuration (pandablack's
     /// recommended settings): `check: [source, html]`, `wrap: preserve`,
-    /// `columns: 72`, all normalizations, raw content native, reading
+    /// `columns: 72`, the default normalizations, raw content native, reading
     /// `from` (a pandadown format such as `pfm-smart`).
     pub fn recommended(from: &str) -> Result<Profile, ConfigError> {
         let text = format!(

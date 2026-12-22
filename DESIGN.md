@@ -67,8 +67,14 @@ Decisions:
   with what pandablack formats only.
 - **`normalize: [table-widths]` under pfm's `table_width_attributes`** (on
   by default in pfm) is refused: the widths are stated in the caption's
-  attributes and would be deleted. **The default `normalize` (no key)
-  leaves it out** there, so the recommended pfm profile works unchanged.
+  attributes and would be deleted.
+- **The default `normalize` (no key) in pfm is `div-bare-text` alone**
+  (and `table-widths` where pfm reads widths from a table's drawing,
+  which is drawn again). The other normalizations drop what pandoc's
+  writers cannot write back; pandadown's can, so nothing in a text is
+  lost unless the profile asks for it: an empty comment, a code block's
+  blank lines at its ends, a cell's line break stay. In the CommonMark
+  flavours the default is all five, as panblack's.
 - **pfm's tables keep their syntax** (Kolen's, 2026-12-15): every pfm
   profile (the recommended one and any a configuration makes) reads and
   writes with pandadown's `table_syntax` on, so the style's tables are a
@@ -142,6 +148,26 @@ spaces), `code-block-blank-lines` (a code block's leading and trailing
 blank lines dropped), `div-bare-text` (a `Plain` directly in a `Div`
 becomes a `Para`), `empty-comments` (raw HTML blocks that are only
 `<!-- -->` dropped, at any depth).
+
+## A YAML metadata block
+
+The AST keeps metadata's values, not how they were typed: comments,
+anchors, tags, and that `5`, `2.0`, `yes` or `2026-01-02` was a number, a
+boolean or a date (pandoc's metadata has text and booleans). So:
+
+- The block at the top of a file is written again only where that changes
+  its **layout** alone: both blocks, read as YAML, hold the same keys in
+  the same order, the same values and types, and the old one has no
+  comment, anchor, alias, tag or quoted date (`yaml.rs`: `same_but_layout`,
+  by the scanner's events and spans, not by looking for `#`).
+- Else it is **kept as typed, byte for byte**, from its `---` to its
+  closing line (pandadown's `metadata_block` says how many lines), and
+  the text under it is formatted. The guard reads the whole text, block
+  included, as ever; formatting it again keeps it again.
+- `Outcome::Formatted::metadata_kept` says so, and the command's `-v`.
+- A pandoc title block (`%` lines) before the YAML block is written into
+  one YAML block with it, comments and all lost; the guard's checks still
+  hold.
 
 ## Raw content
 
@@ -249,6 +275,22 @@ writes, discovers, caches and runs hooks. What differs, and why:
 
 Tests: `crates/pandablack-cli/tests/cli.rs` runs the binary on temporary
 folders, with and without a git repository.
+
+## On real documents (2026-12-22)
+
+974 real documents of the author's in pandoc's markdown, read in place
+and never committed ("the private corpus"), the recommended profile
+(`pfm-smart`, `check: [source, html]`):
+
+| | pandadown's pfm 1.1 | pfm 1.2 |
+|---|---|---|
+| rejected or failed | 0 | 0 |
+| changed by a second run | 0 | 0 |
+| files changed, `wrap: preserve` | 891 | 870 |
+| files changed, `wrap: none` | 898 | 882 |
+| files changed, `wrap: auto` at 72 | 947 | 944 |
+| lines of metadata changed | 2,316 | 866 |
+| lines given a backslash | 984 | 31 |
 
 ## Numbers (2026-12-11)
 

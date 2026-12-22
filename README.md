@@ -67,6 +67,8 @@ rejected, 3 an error or a failed hook (the highest wins). With `-` a
 rejected input is written back unchanged. Accepted files are cached
 (`$XDG_CACHE_HOME/pandablack/`); hooks run on accepted files. Without a
 config, `pandablack PATH...` uses the recommended `pfm-smart` settings.
+A YAML metadata block with comments, or whose numbers and dates writing
+would turn into text, is kept as typed (`-v` says so).
 The guide's "Configuration and CLI" chapter is the reference; what
 differs is in DESIGN.md.
 
