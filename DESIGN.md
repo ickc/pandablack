@@ -99,8 +99,20 @@ Decisions:
   note was defined, and an identifier typed are attributes in both
   readings of the guard, never written, not a name for `from` or `to`,
   and off in the checks' renders (`pandadown::remove_source_marks`).
-- **`eol: native`** is decided when the library is built (CRLF on
-  Windows), as pandoc's is the platform's.
+- **Without `eol`, LF on every platform** (decided 2026-12-23): a file is
+  formatted to the same bytes wherever the formatter runs, so a repository
+  checked on Linux passes on Windows. panblack, by pandoc's default, writes
+  the platform's. **`eol: native`** asks for the platform's, decided when
+  the library is built (CRLF on Windows). The input's carriage returns are
+  dropped either way. A checkout that converts to CRLF (git's
+  `core.autocrlf`) needs `eol: crlf`, or `eol=lf` in `.gitattributes`.
+- **Windows.** Reports name files with `\`, as ruff's and black's do there;
+  `paths`, `excludes` and `profile_for` take `/`, on every platform. A
+  `paths` entry or `defaults:` file that names a drive or a share is
+  refused before the file system is asked (asking a share connects to its
+  server). Hooks are started as programs: a `.cmd` or `.bat` needs its
+  extension. The cache is under `%LOCALAPPDATA%` unless `XDG_CACHE_HOME`
+  is set.
 - `to` must be `from`'s format; only its extensions may differ (panblack's
   rule). `reader` and `writer` are pandoc's other names for them.
 

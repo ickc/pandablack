@@ -1,5 +1,6 @@
 //! The cache of accepted files (panblack's, as black has one): one file
-//! per key under `$XDG_CACHE_HOME/pandablack/`, mapping a path (relative
+//! per key under `$XDG_CACHE_HOME/pandablack/` (else `~/.cache/pandablack/`,
+//! on Windows `%LOCALAPPDATA%\pandablack\`), mapping a path (relative
 //! to the config's folder) to the SHA-256 of its content when it was
 //! last accepted. Only an optimization: reading or writing it never
 //! fails a run.
@@ -40,6 +41,10 @@ fn dir() -> Option<PathBuf> {
         if p.is_absolute() {
             return Some(p.join("pandablack"));
         }
+    }
+    if cfg!(windows) {
+        let local = PathBuf::from(var("LOCALAPPDATA")?);
+        return local.is_absolute().then(|| local.join("pandablack"));
     }
     let home = PathBuf::from(var("HOME")?);
     home.is_absolute()

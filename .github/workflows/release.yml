@@ -91,12 +91,12 @@ jobs:
     needs: check
     strategy:
       matrix:
-        # no Windows: the command's tests do not pass there (ci.yml)
         include:
           - { platform: linux-64, os: ubuntu-22.04 }
           - { platform: linux-aarch64, os: ubuntu-22.04-arm }
           - { platform: osx-64, os: macos-15-intel }
           - { platform: osx-arm64, os: macos-15 }
+          - { platform: win-64, os: windows-2022 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -110,7 +110,8 @@ jobs:
           ref: ${{ steps.pandadown.outputs.rev }}
           path: pandadown
       - uses: dtolnay/rust-toolchain@stable
-      - env:
+      - shell: bash
+        env:
           VERSION: ${{ needs.check.outputs.version }}
           PLATFORM: ${{ matrix.platform }}
         working-directory: pandablack
@@ -135,7 +136,7 @@ jobs:
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .
           cat SHA256SUMS
-          [ "$(wc -l < SHA256SUMS)" -eq 4 ] || { echo "not four binaries"; exit 1; }
+          [ "$(wc -l < SHA256SUMS)" -eq 5 ] || { echo "not five binaries"; exit 1; }
         working-directory: files
       - uses: actions/upload-artifact@v7
         with:

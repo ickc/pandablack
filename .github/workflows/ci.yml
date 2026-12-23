@@ -21,13 +21,13 @@ env:
 
 jobs:
   # scripts/ci-local, with pandadown beside this repository (a path
-  # dependency) at the commit .github/pandadown-rev names. Not on Windows:
-  # reports there name files with `\`, and the command's tests expect `/`.
+  # dependency) at the commit .github/pandadown-rev names.
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # linux-64, linux-aarch64, osx-64, osx-arm64, win-64
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -44,9 +44,11 @@ jobs:
         with:
           components: clippy, rustfmt
       - run: scripts/ci-local
+        shell: bash
         working-directory: pandablack
       - name: The Rust crates' notices are current
-        if: runner.os == 'Linux'
+        # (cargo-about's x86_64 binary)
+        if: matrix.os == 'ubuntu-24.04'
         working-directory: pandablack
         run: |
           v=0.8.4 t=x86_64-unknown-linux-musl
@@ -58,3 +60,26 @@ jobs:
           PATH="$RUNNER_TEMP/about:$PATH" scripts/notices --check
         env:
           ABOUT_SHA256: c7381aa0cdc41fc0ee662cec8daa260da7817ad8ddea04cd4ddad425460adf14
+
+  # the library on phones: compiled, not run (no tests there; pure Rust, so
+  # no SDK is needed to check it)
+  phones:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pandablack
+      - id: pandadown
+        run: echo "rev=$(cat pandablack/.github/pandadown-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ickc/pandadown
+          ref: ${{ steps.pandadown.outputs.rev }}
+          path: pandadown
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-linux-android
+      - run: |
+          cargo check -p pandablack --locked --target aarch64-apple-ios
+          cargo check -p pandablack --locked --target aarch64-linux-android
+        working-directory: pandablack

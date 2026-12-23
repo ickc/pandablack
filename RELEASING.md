@@ -8,9 +8,9 @@ A release is:
 
 - the crates `pandablack` and `pandablack-cli` on crates.io;
 - a GitHub release with `SHA256SUMS` and the command for linux-64,
-  linux-aarch64, osx-64 and osx-arm64 (`pandablack-VERSION-PLATFORM.tar.gz`;
-  the Linux ones built on Ubuntu 22.04's glibc). None for Windows: the
-  command's tests do not pass there yet.
+  linux-aarch64, osx-64, osx-arm64 and win-64
+  (`pandablack-VERSION-PLATFORM.tar.gz`; the Linux ones built on Ubuntu
+  22.04's glibc).
 
 panir and pandadown must be on crates.io first, at the versions `Cargo.toml`
 asks for.

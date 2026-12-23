@@ -8,7 +8,7 @@ mod discover;
 mod run;
 
 use cache::{Cache, digest};
-use discover::{candidates, join_clean, rel, relative_to};
+use discover::{candidates, canonical, join_clean, rel, relative_to};
 use pandablack::{Config, Profile, STARTER_CONFIG};
 use run::Job;
 use std::collections::BTreeMap;
@@ -154,7 +154,9 @@ fn lexical(cwd: &Path, p: &str) -> PathBuf {
     let mut out = cwd.to_path_buf();
     for c in Path::new(p).components() {
         match c {
-            Component::RootDir | Component::Prefix(_) => out = PathBuf::from(c.as_os_str()),
+            Component::Prefix(_) => out = PathBuf::from(c.as_os_str()),
+            // (pushing a root keeps Windows' drive)
+            Component::RootDir => out.push(c),
             Component::CurDir => {}
             Component::ParentDir => {
                 out.pop();
@@ -169,13 +171,12 @@ fn lexical(cwd: &Path, p: &str) -> PathBuf {
 /// link keeps its own name (so that it is the link that is named).
 fn named(p: &str) -> Result<PathBuf, String> {
     let gone = || format!("{p}: no such file or directory");
-    let canon = std::fs::canonicalize(p).map_err(|_| gone())?;
+    let canon = canonical(p).map_err(|_| gone())?;
     let is_link = std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink());
     match Path::new(p).file_name() {
         Some(name) if is_link => {
             let parent = Path::new(p).parent().filter(|d| !d.as_os_str().is_empty());
-            let parent =
-                std::fs::canonicalize(parent.unwrap_or(Path::new("."))).map_err(|_| gone())?;
+            let parent = canonical(parent.unwrap_or(Path::new("."))).map_err(|_| gone())?;
             Ok(parent.join(name))
         }
         _ => Ok(canon),
@@ -185,28 +186,36 @@ fn named(p: &str) -> Result<PathBuf, String> {
 /// A `defaults:` file's text: relative to the config's folder, and not
 /// out of it.
 fn read_defaults(root: &Path, path: &str) -> Result<String, String> {
-    let p = Path::new(path);
-    let leaves = p.is_absolute() || p.components().any(|c| matches!(c, Component::ParentDir));
+    let outside = || format!("{path}: a defaults file must be inside the config's folder");
+    // by its parts, before the file system is asked: on Windows `\x` and
+    // `C:x` are not "absolute", and asking for `\\server\x` connects to it
+    let leaves = Path::new(path).components().any(|c| {
+        matches!(
+            c,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    });
+    if leaves {
+        return Err(outside());
+    }
     let full = join_clean(root, path);
-    let inside = std::fs::canonicalize(&full).is_ok_and(|c| c.starts_with(root));
-    if leaves || (full.exists() && !inside) {
-        return Err(format!(
-            "{path}: a defaults file must be inside the config's folder"
-        ));
+    let inside = canonical(&full).is_ok_and(|c| c.starts_with(root));
+    if full.exists() && !inside {
+        return Err(outside());
     }
     std::fs::read_to_string(&full).map_err(|e| format!("{path}: {e}"))
 }
 
 fn run(opts: &Opts) -> Result<u8, String> {
     let cwd = std::env::current_dir()
-        .and_then(std::fs::canonicalize)
+        .and_then(canonical)
         .map_err(|e| format!("the working directory: {e}"))?;
     let config_file = match &opts.config {
         Some(f) => {
             if !Path::new(f).is_file() {
                 return Err(format!("{f}: no such file"));
             }
-            Some(std::fs::canonicalize(f).map_err(|e| format!("{f}: {e}"))?)
+            Some(canonical(f).map_err(|e| format!("{f}: {e}"))?)
         }
         None => find_config(&cwd),
     };

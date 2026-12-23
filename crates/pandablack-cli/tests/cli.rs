@@ -11,6 +11,21 @@ const BAD: &str = "Some *text*\n===\n";
 const REJECTED: &str = "x\n\no*b***b*o*\n";
 const CONFIG: &str = "- paths: [docs]\n  check: [source, html]\n  pandoc:\n    from: pfm-smart\n    wrap: preserve\n";
 
+/// A path as the command reports it: with the platform's separator.
+fn p(path: &str) -> String {
+    path.replace('/', std::path::MAIN_SEPARATOR_STR)
+}
+
+/// The folder's name without the `\\?\` Windows' `canonicalize` puts before
+/// it, which git does not take.
+fn canonical(dir: PathBuf) -> PathBuf {
+    let c = std::fs::canonicalize(&dir).unwrap();
+    match c.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(rest) => PathBuf::from(rest),
+        None => c,
+    }
+}
+
 struct Env {
     dir: PathBuf,
     cache: PathBuf,
@@ -34,7 +49,7 @@ impl Env {
         let dir = dir.join("work");
         std::fs::create_dir(&dir).unwrap();
         let cache = dir.parent().unwrap().join("cache");
-        let dir = std::fs::canonicalize(&dir).unwrap();
+        let dir = canonical(dir);
         let e = Env { dir, cache };
         if git {
             let ok = e.git(&["init", "-q"]);
@@ -122,7 +137,7 @@ fn formats_in_place_and_reports() {
         e.write("docs/ok.md", "Fine text\n");
         let r = e.run(&["docs"]);
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(r.err.contains("reformatted docs/a.md\n"), "{}", r.err);
+        assert!(r.err.contains(&p("reformatted docs/a.md\n")), "{}", r.err);
         assert!(
             r.err
                 .ends_with("1 file reformatted, 1 file left unchanged\n"),
@@ -130,14 +145,14 @@ fn formats_in_place_and_reports() {
             r.err
         );
         assert!(
-            !r.err.contains("docs/ok.md"),
+            !r.err.contains(&p("docs/ok.md")),
             "unchanged files are quiet: {}",
             r.err
         );
         assert_ne!(e.read("docs/a.md"), BAD);
         let r = e.run(&["-v"]);
         assert_eq!(r.code, 0);
-        assert!(r.err.contains("unchanged docs/a.md\n"), "{}", r.err);
+        assert!(r.err.contains(&p("unchanged docs/a.md\n")), "{}", r.err);
         assert!(r.err.ends_with("2 files left unchanged\n"), "{}", r.err);
     }
 }
@@ -147,7 +162,11 @@ fn check_and_diff_write_nothing() {
     let e = basic("check", true);
     let r = e.run(&["--check"]);
     assert_eq!(r.code, 1);
-    assert!(r.err.contains("would reformat docs/a.md\n"), "{}", r.err);
+    assert!(
+        r.err.contains(&p("would reformat docs/a.md\n")),
+        "{}",
+        r.err
+    );
     assert!(
         r.err.ends_with("1 file would be reformatted\n"),
         "{}",
@@ -157,7 +176,7 @@ fn check_and_diff_write_nothing() {
     let r = e.run(&["--diff"]);
     assert_eq!(r.code, 0, "--diff alone does not fail");
     assert!(
-        r.out.starts_with("--- docs/a.md\n+++ docs/a.md\n"),
+        r.out.starts_with(&p("--- docs/a.md\n+++ docs/a.md\n")),
         "{}",
         r.out
     );
@@ -165,7 +184,7 @@ fn check_and_diff_write_nothing() {
     assert_eq!(e.read("docs/a.md"), BAD);
     let r = e.run(&["--check", "--diff"]);
     assert_eq!(r.code, 1);
-    assert!(r.out.contains("+++ docs/a.md"));
+    assert!(r.out.contains(&p("+++ docs/a.md")));
     e.run(&["docs"]);
     let r = e.run(&["--check"]);
     assert_eq!(r.code, 0);
@@ -182,7 +201,7 @@ fn rejection_is_exit_2_and_never_downgraded() {
     e.write("docs/r.md", REJECTED);
     let r = e.run(&[]);
     assert_eq!(r.code, 2);
-    assert!(r.err.contains("rejected docs/r.md: "), "{}", r.err);
+    assert!(r.err.contains(&p("rejected docs/r.md: ")), "{}", r.err);
     assert!(r.err.contains("failed checks: html"), "{}", r.err);
     assert_eq!(e.read("docs/r.md"), REJECTED);
     assert_ne!(e.read("docs/a.md"), BAD, "the others are formatted");
@@ -208,7 +227,8 @@ fn errors_are_exit_3_and_win() {
     let r = e.run(&[]);
     assert_eq!(r.code, 3);
     assert!(
-        r.err.contains("error: docs/latin.md: not valid UTF-8\n"),
+        r.err
+            .contains(&p("error: docs/latin.md: not valid UTF-8\n")),
         "{}",
         r.err
     );
@@ -432,7 +452,7 @@ fn the_config_is_found_upwards_to_the_repository_root() {
     // from a subfolder: paths in reports are relative to it
     let r = e.run_in("docs/deep", &["--check", "../a.md"], None);
     assert_eq!(r.code, 1, "{}", r.err);
-    assert!(r.err.contains("would reformat ../a.md\n"), "{}", r.err);
+    assert!(r.err.contains(&p("would reformat ../a.md\n")), "{}", r.err);
     // a config above the repository's root is not used
     let outer = Env::new("upwards-outer", false);
     outer.write(".panblack.yaml", &CONFIG.replace("[docs]", "[repo/docs]"));
@@ -511,7 +531,7 @@ fn the_cache() {
     assert_eq!(marks(&e), 1, "formatted, hook run");
     // a second run: the file is unchanged by the cache, no hook
     let r = e.run(&["-v"]);
-    assert!(r.err.contains("unchanged docs/a.md"), "{}", r.err);
+    assert!(r.err.contains(&p("unchanged docs/a.md")), "{}", r.err);
     assert_eq!(marks(&e), 1, "cached");
     // --no-cache: formatted again, and the cache is not updated
     e.run(&["--no-cache"]);
@@ -567,7 +587,18 @@ fn a_defaults_file_is_in_the_cache_key_and_stays_in_the_folder() {
         2,
         "the defaults file's text counts"
     );
-    for bad in ["../d.yaml", "/etc/hostname"] {
+    let windows: &[&str] = if cfg!(windows) {
+        // (in YAML's plain style, `\` is itself)
+        &[
+            r"..\d.yaml",
+            r"\d.yaml",
+            "C:d.yaml",
+            r"\\server\share\d.yaml",
+        ]
+    } else {
+        &[]
+    };
+    for bad in ["../d.yaml", "/etc/hostname"].iter().chain(windows) {
         e.write(
             ".panblack.yaml",
             &format!("- paths: [docs]\n  defaults: {bad}\n"),
@@ -578,7 +609,6 @@ fn a_defaults_file_is_in_the_cache_key_and_stays_in_the_folder() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn hooks() {
     let e = Env::new("hooks", false);
@@ -607,7 +637,7 @@ fn hooks() {
     );
     let r = e.run(&["--no-cache", "docs/b.md"]);
     assert_eq!(r.code, 3);
-    assert!(r.err.contains("error: docs/b.md: hook failed with exit code 5: sh -c echo out; echo oops >&2; exit 5\n  out\n  oops\n"), "{}", r.err);
+    assert!(r.err.contains(&format!("error: {}: hook failed with exit code 5: sh -c echo out; echo oops >&2; exit 5\n  out\n  oops\n", p("docs/b.md"))), "{}", r.err);
     assert!(
         r.err
             .contains("1 file left unchanged, 1 file failed a hook"),
@@ -638,13 +668,32 @@ fn hooks() {
     assert_eq!(e.run(&["docs/b.md"]).code, 0);
 }
 
-#[cfg(unix)]
+/// A symbolic link to a file; `false` where making one is a privilege
+/// (Windows without developer mode or elevation).
+fn link_file(target: &str, link: &Path) -> bool {
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(target, link);
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(p(target), link);
+    match made {
+        // ERROR_PRIVILEGE_NOT_HELD
+        Err(e) if cfg!(windows) && e.raw_os_error() == Some(1314) => false,
+        r => {
+            r.unwrap();
+            true
+        }
+    }
+}
+
 #[test]
 fn a_link_in_a_listing_is_not_followed() {
     for git in [false, true] {
         let e = basic(&format!("link-{git}"), git);
         e.write("outside.md", BAD);
-        std::os::unix::fs::symlink("../outside.md", e.dir.join("docs/link.md")).unwrap();
+        if !link_file("../outside.md", &e.dir.join("docs").join("link.md")) {
+            eprintln!("no privilege to make a symbolic link: not tested");
+            return;
+        }
         let r = e.run(&[]);
         assert_eq!(r.code, 0, "{}", r.err);
         assert_eq!(e.read("outside.md"), BAD, "git {git}");
@@ -653,13 +702,48 @@ fn a_link_in_a_listing_is_not_followed() {
 }
 
 #[test]
+fn a_crlf_file_is_formatted_alike_on_every_platform() {
+    let e = basic("crlf", true);
+    e.write("docs/a.md", &BAD.replace('\n', "\r\n"));
+    assert_eq!(e.run(&[]).code, 0);
+    assert_eq!(e.read("docs/a.md"), "# Some *text*\n");
+    // standard input and output are not translated
+    let r = e.run_in(".", &["-"], Some(&BAD.replace('\n', "\r\n")));
+    assert_eq!(r.out, "# Some *text*\n");
+    let r = e.run_in(".", &["-"], Some("text\r\n"));
+    assert_eq!(r.out, "text\n");
+}
+
+#[test]
+fn excludes_are_written_with_slashes() {
+    let e = basic("slashes", true);
+    e.write(
+        ".panblack.yaml",
+        &format!("{CONFIG}  excludes: [docs/sub/*.md]\n"),
+    );
+    e.write("docs/sub/x.md", BAD);
+    let r = e.run(&[]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.err.contains("1 file reformatted"), "{}", r.err);
+    assert_eq!(e.read("docs/sub/x.md"), BAD);
+    // a path typed the platform's way, and standard input's name
+    let r = e.run(&["--check", &p("docs/a.md")]);
+    assert_eq!(r.code, 0, "{}", r.err);
+    let full = e.dir.join("docs").join("y.md");
+    let name = full.to_str().unwrap();
+    let r = e.run_in(".", &["-", "--stdin-filename", name], Some(BAD));
+    assert_eq!(r.code, 0, "{}", r.err);
+}
+
+#[test]
 fn verbose_says_that_metadata_is_kept() {
     let e = basic("kept", false);
     e.write("docs/b.md", "---\ntitle: a # why\n---\n\n* b\n");
     let r = e.run(&["-v", "--check", "--no-cache", "docs/b.md"]);
     assert!(
-        r.err
-            .contains("would reformat docs/b.md\n  the YAML metadata block is kept as typed"),
+        r.err.contains(&p(
+            "would reformat docs/b.md\n  the YAML metadata block is kept as typed"
+        )),
         "{}",
         r.err
     );

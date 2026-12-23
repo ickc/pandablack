@@ -60,7 +60,8 @@ pub enum Eol {
     Lf,
     Crlf,
     /// The platform's: CRLF on Windows, else LF (decided when the library
-    /// is built).
+    /// is built). Only where a profile asks for it: without `eol`, LF
+    /// everywhere.
     Native,
 }
 
@@ -768,8 +769,9 @@ fn profile(
         }
     };
     let eol = match opt_string("eol")?.as_deref() {
-        None | Some("native") => Eol::Native,
-        Some("lf") => Eol::Lf,
+        // (not the platform's by default: one file, one result anywhere)
+        None | Some("lf") => Eol::Lf,
+        Some("native") => Eol::Native,
         Some("crlf") => Eol::Crlf,
         Some(e) => {
             return Err(cx.invalid(format!(

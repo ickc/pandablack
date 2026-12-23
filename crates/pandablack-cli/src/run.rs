@@ -160,6 +160,10 @@ fn run_hooks(hooks: &[Vec<String>], root: &Path, rel: &str) -> Option<String> {
     None
 }
 
+/// A thread's stack: 8 MiB, a main thread's on Linux and macOS (pandadown
+/// is tested to read its deepest nesting within 1 MiB optimized).
+const STACK: usize = 8 << 20;
+
 /// Run the jobs on `n` threads (big stacks: the parser recurses); the
 /// results come back in the jobs' order.
 pub fn run_all(opts: &Opts, root: &Path, jobs: &[Job], n: usize) -> Vec<FileResult> {
@@ -175,10 +179,8 @@ pub fn run_all(opts: &Opts, root: &Path, jobs: &[Job], n: usize) -> Vec<FileResu
                     *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
                 }
             };
-            // 8 MiB, a main thread's on Linux and macOS: pandadown is
-            // tested to read its deepest nesting within 1 MiB optimized
             let spawned = std::thread::Builder::new()
-                .stack_size(8 << 20)
+                .stack_size(STACK)
                 .spawn_scoped(s, work);
             if spawned.is_err() {
                 // no thread to be had: the rest is done below
@@ -333,7 +335,16 @@ pub fn stdin(opts: &Opts, name: &str, profile: &Profile) -> u8 {
         err_line(&format!("pandablack: stdin: {e}"));
         return 3;
     }
-    let out = format_text(&raw, profile);
+    // on a thread with the workers' stack (Windows gives the main thread
+    // 1 MiB); on this one if there is no thread to be had
+    let out = std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(STACK)
+            .spawn_scoped(s, || format_text(&raw, profile))
+            .ok()
+            .and_then(|t| t.join().ok())
+    })
+    .unwrap_or_else(|| format_text(&raw, profile));
     let quiet = dry(opts);
     report(opts, name, &out, opts.verbose && quiet);
     let mut stdout = std::io::stdout().lock();
