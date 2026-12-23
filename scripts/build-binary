@@ -11,6 +11,13 @@ mkdir -p "$3"
 out=$(cd "$3" && pwd)
 cd "$(dirname "$0")/.."
 
+# Windows: the C runtime linked in, so that the one file starts on a system
+# that has no vcruntime140.dll. Only the released command: a program using the
+# library chooses for itself.
+case $platform in
+win-*) export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static" ;;
+esac
+
 CARGO_PROFILE_RELEASE_STRIP=true cargo build --release --locked -p pandablack-cli
 
 target=${CARGO_TARGET_DIR:-target}
@@ -18,7 +25,8 @@ exe=pandablack
 [ -f "$target/release/$exe.exe" ] && exe=$exe.exe
 "$target/release/$exe" --version
 
-# a Windows command is native: the machine type in its PE header
+# a Windows command is native (the machine type in its PE header) and needs
+# nothing installed
 case $platform in
 win-64) machine=8664 ;;
 win-arm64) machine=aa64 ;;
@@ -29,6 +37,11 @@ if [ -n "$machine" ]; then
     at=$(od -An -tu4 -j60 -N4 "$built" | tr -d ' ')
     got=$(od -An -tx2 -j$((at + 4)) -N2 "$built" | tr -d ' ')
     [ "$got" = "$machine" ] || { echo "$exe: machine type $got, not $machine ($platform)"; exit 1; }
+    # an imported DLL is named in the file
+    if grep -a -i -q -e vcruntime -e api-ms-win-crt "$built"; then
+        echo "$exe: needs a C runtime the system may not have ($platform)"
+        exit 1
+    fi
 fi
 
 name=pandablack-$version-$platform
