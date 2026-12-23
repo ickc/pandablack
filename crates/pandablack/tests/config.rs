@@ -47,7 +47,7 @@ fn defaults() {
     assert_eq!(p.writer, Extensions::COMMONMARK);
     assert_eq!(p.wrap, Wrap::Auto);
     assert_eq!((p.columns, p.tab_stop), (72, 4));
-    assert_eq!(p.eol, Eol::Native);
+    assert_eq!(p.eol, Eol::Lf);
 }
 
 #[test]

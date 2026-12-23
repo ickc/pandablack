@@ -14,12 +14,16 @@ cd "$(dirname "$0")/.."
 CARGO_PROFILE_RELEASE_STRIP=true cargo build --release --locked -p pandablack-cli
 
 target=${CARGO_TARGET_DIR:-target}
-"$target/release/pandablack" --version
+exe=pandablack
+[ -f "$target/release/$exe.exe" ] && exe=$exe.exe
+"$target/release/$exe" --version
 
 name=pandablack-$version-$platform
 stage=$(mktemp -d)
 mkdir "$stage/$name"
-cp "$target/release/pandablack" README.md LICENSE.md RUST-NOTICES.txt "$stage/$name/"
+cp "$target/release/$exe" README.md LICENSE.md RUST-NOTICES.txt "$stage/$name/"
 # what pandadown's code came from, and its notices: part of the binary
 cp ../pandadown/THIRD-PARTY-NOTICES.md "$stage/$name/"
-tar -czf "$out/$name.tar.gz" -C "$stage" "$name"
+tar -czf "$name.tar.gz" -C "$stage" "$name"
+# (moved afterwards: tar takes a Windows path, C:..., for a remote host)
+mv "$name.tar.gz" "$out/"

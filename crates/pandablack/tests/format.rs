@@ -157,7 +157,12 @@ fn line_endings() {
         pandablack::format("- a\r\n- b\r\n", &crlf),
         Outcome::Unchanged
     );
-    let native = profile("- pandoc: {from: gfm, wrap: preserve}\n");
+    // without `eol`, LF on every platform
+    let unset = profile("- pandoc: {from: gfm, wrap: preserve}\n");
+    assert_eq!(formatted("* a\n", &unset).0, "- a\n");
+    assert_eq!(formatted("- a\r\n- b\r\n", &unset).0, "- a\n- b\n");
+    // `native` is the platform's
+    let native = profile("- pandoc: {from: gfm, wrap: preserve, eol: native}\n");
     let expected = if cfg!(windows) { "- a\r\n" } else { "- a\n" };
     assert_eq!(formatted("* a\n", &native).0, expected);
 }

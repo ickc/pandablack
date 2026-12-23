@@ -8,6 +8,25 @@ use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// The file system's name for a path, absolute, symbolic links resolved.
+/// On Windows without the `\\?\` that `std::fs::canonicalize` writes
+/// before a drive or a share: git and hooks do not take such a path for
+/// their folder, and it compares unequal to the same path typed.
+pub fn canonical(path: impl AsRef<Path>) -> std::io::Result<PathBuf> {
+    let c = std::fs::canonicalize(path)?;
+    if !cfg!(windows) {
+        return Ok(c);
+    }
+    Ok(match c.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => PathBuf::from(format!(r"\\{share}")),
+            None if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+            None => c,
+        },
+        None => c,
+    })
+}
+
 /// `base` and `p` joined, `.` parts dropped.
 pub fn join_clean(base: &Path, p: &str) -> PathBuf {
     let mut out = base.to_path_buf();
@@ -53,6 +72,15 @@ pub fn candidates(root: &Path, profiles: &[Profile]) -> Result<BTreeSet<PathBuf>
     let mut out = BTreeSet::new();
     for profile in profiles {
         for p in &profile.paths {
+            // Windows: a drive or a share (`C:x`, `\\server\x`) is refused
+            // before the file system is asked, which would connect to the
+            // server a repository's configuration names
+            if matches!(Path::new(p).components().next(), Some(Component::Prefix(_))) {
+                return Err(format!(
+                    "profile {}: {p}: a path is relative to the config's folder",
+                    profile.number
+                ));
+            }
             let full = join_clean(root, p);
             let Ok(meta) = std::fs::metadata(&full) else {
                 return Err(format!(
