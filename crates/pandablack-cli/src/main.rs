@@ -15,6 +15,12 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
+/// musl's own allocator is slow, above all with several threads (DESIGN.md,
+/// "Linux").
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const PANDADOWN_VERSION: &str = env!("PANDADOWN_VERSION");
 const CONFIG_NAME: &str = ".panblack.yaml";

@@ -37,7 +37,8 @@ jobs:
           name: release-notes
           path: ${{ runner.temp }}/notes.md
 
-  # nothing is published before every check passes
+  # nothing is published before every check passes. (Its linux jobs make and
+  # check the Linux binaries that are released.)
   ci:
     needs: check
     uses: ./.github/workflows/ci.yml
@@ -87,13 +88,12 @@ jobs:
             cargo package --workspace --list
           fi
 
+  # (the Linux ones are ci.yml's, built in containers and checked there)
   build:
     needs: check
     strategy:
       matrix:
         include:
-          - { platform: linux-64, os: ubuntu-22.04 }
-          - { platform: linux-aarch64, os: ubuntu-22.04-arm }
           - { platform: osx-64, os: macos-15-intel }
           - { platform: osx-arm64, os: macos-15 }
           - { platform: win-64, os: windows-2022 }
@@ -136,7 +136,7 @@ jobs:
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .
           cat SHA256SUMS
-          [ "$(wc -l < SHA256SUMS)" -eq 5 ] || { echo "not five binaries"; exit 1; }
+          [ "$(wc -l < SHA256SUMS)" -eq 7 ] || { echo "not seven binaries"; exit 1; }
         working-directory: files
       - uses: actions/upload-artifact@v7
         with:

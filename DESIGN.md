@@ -353,3 +353,22 @@ back too, so the tests take emphasis inside emphasis that opens mid-word
 (`o*b***b*o*`, on the closed list of what pandadown's writer cannot
 write): writing it again gives the same text, so only the HTML check
 sees it.
+
+## Linux
+
+Two builds (RELEASING.md). The glibc one is built against glibc 2.28: an old
+floor costs nothing at run time, a program using the system's glibc whatever
+it was built against. The musl one is one static file for any Linux, and its
+allocator is mimalloc: musl's own takes a lock that the threads of `-j` queue
+on. Measured 2026-12-23, `--check` on 420 files: with musl's allocator about
+6 times glibc's time on 8 threads and 26 times on 32. With mimalloc, on
+another 420 files (3.2 MB, 32 CPUs):
+
+| threads | glibc | musl with mimalloc |
+|---|---|---|
+| 1 | 351 ms | 355 ms |
+| 8 | 73 ms | 74 ms |
+| 32 | 69 ms | 71 ms |
+
+mimalloc is the command's alone: a program using the library chooses its own
+allocator.

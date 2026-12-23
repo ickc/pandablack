@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The two Linux archives of this machine's architecture, as released, built in
+# their containers and checked (scripts/check-linux):
+# OUT/pandablack-VERSION-linux-{64,aarch64}[-musl].tar.gz. CI and ci-local run
+# this.
+# pandadown must be beside this repository.
+#
+#     scripts/linux-binaries OUT
+set -euo pipefail
+mkdir -p "$1"
+out=$(cd "$1" && pwd)
+cd "$(dirname "$0")/.."
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+case $(uname -m) in
+    x86_64) arch=64 ;;
+    aarch64) arch=aarch64 ;;
+    *) echo "no Linux release for $(uname -m)" >&2; exit 2 ;;
+esac
+for platform in "linux-$arch" "linux-$arch-musl"; do
+    scripts/linux-container "$platform" "$out" scripts/build-binary "$version" "$platform" /out
+done
+scripts/check-linux "$out/pandablack-$version-linux-$arch.tar.gz" \
+    "$out/pandablack-$version-linux-$arch-musl.tar.gz"
