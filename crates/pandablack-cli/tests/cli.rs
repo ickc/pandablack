@@ -24,10 +24,15 @@ struct Run {
 
 impl Env {
     fn new(name: &str, git: bool) -> Env {
-        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+        // outside the repository: a build folder inside it (`target/`) is
+        // git-ignored, and the command skips ignored files
+        let dir =
+            std::env::temp_dir().join(format!("pandablack-cli-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        // fails if the folder is there: it must be this run's own
+        std::fs::create_dir(&dir).unwrap();
         let dir = dir.join("work");
-        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir(&dir).unwrap();
         let cache = dir.parent().unwrap().join("cache");
         let dir = std::fs::canonicalize(&dir).unwrap();
         let e = Env { dir, cache };
@@ -70,7 +75,7 @@ impl Env {
             .env("HOME", &self.dir)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            // (this repository, which ignores target/, is not the test's)
+            // (no repository above the test's folder is the test's)
             .env("GIT_CEILING_DIRECTORIES", self.dir.parent().unwrap())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
