@@ -6,7 +6,8 @@
 #   scripts/notices           write it
 #   scripts/notices --check   fail if it is not what would be written (CI)
 #
-# Needs cargo-about (CI's pin: 0.8.4). A crate whose licence is not in
+# Run it in a folder named pandablack, beside pandadown: crates are listed in
+# the order of their folders. Needs cargo-about (CI's pin: 0.8.4). A crate whose licence is not in
 # about.toml fails: read it, then add it there. The texts are read from the
 # sources cargo fetches (--offline: no clearlydefined.io).
 set -euo pipefail
