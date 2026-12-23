@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # release.yml runs all of this before it publishes anything
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # (the workflow's name apart: a release's rehearsal must not cancel main's CI)
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # scripts/ci-local, with pandadown beside this repository (a path
+  # dependency) at the commit .github/pandadown-rev names. Not on Windows:
+  # reports there name files with `\`, and the command's tests expect `/`.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pandablack
+      - id: pandadown
+        run: echo "rev=$(cat pandablack/.github/pandadown-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ickc/pandadown
+          ref: ${{ steps.pandadown.outputs.rev }}
+          path: pandadown
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: scripts/ci-local
+        working-directory: pandablack

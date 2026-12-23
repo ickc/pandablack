@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# The pandablack command for the machine this runs on, packed as a release
+# publishes it: OUT/pandablack-VERSION-PLATFORM.tar.gz. pandadown must be
+# beside this repository.
+#
+#     scripts/build-binary VERSION PLATFORM OUT
+set -euo pipefail
+version=$1
+platform=$2
+mkdir -p "$3"
+out=$(cd "$3" && pwd)
+cd "$(dirname "$0")/.."
+
+CARGO_PROFILE_RELEASE_STRIP=true cargo build --release --locked -p pandablack-cli
+
+target=${CARGO_TARGET_DIR:-target}
+"$target/release/pandablack" --version
+
+name=pandablack-$version-$platform
+stage=$(mktemp -d)
+mkdir "$stage/$name"
+cp "$target/release/pandablack" README.md LICENSE.md "$stage/$name/"
+# what pandadown's code came from, and its notices: part of the binary
+cp ../pandadown/THIRD-PARTY-NOTICES.md "$stage/$name/"
+tar -czf "$out/$name.tar.gz" -C "$stage" "$name"

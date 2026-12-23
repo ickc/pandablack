@@ -11,9 +11,10 @@ license = "GPL-2.0-or-later"
 repository = "https://github.com/ickc/pandablack"
 
 [workspace.dependencies]
-# beside this repository (a path dependency, as the editor has it)
-pandadown = { path = "../pandadown" }
+# beside this repository (a path dependency, as the editor has it); a
+# published crate takes the version from crates.io
+pandadown = { path = "../pandadown", version = "0.1.0" }
 # at exactly pandadown's revision, so that the AST's types are one
-panir = { git = "https://github.com/ickc/panir", rev = "bc3c8bfa9e43809e33b6cde6dbc8aa209dfb44cb" }
+panir = { git = "https://github.com/ickc/panir", rev = "bc3c8bfa9e43809e33b6cde6dbc8aa209dfb44cb", version = "0.2.0" }
 # YAML 1.2 events (MIT OR Apache-2.0), which pandadown already reads with
 saphyr-parser = "0.3"

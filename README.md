@@ -77,6 +77,8 @@ differs is in DESIGN.md.
 
 `cargo build --release -p pandablack-cli` builds it.
 
-Work in progress: nothing is released.
+An alpha (0.x). A release is the crates `pandablack` and `pandablack-cli` on
+crates.io, and the command for Linux and macOS on GitHub
+([RELEASING.md](RELEASING.md); [CHANGELOG.md](CHANGELOG.md)).
 
 Licensed under GPL-2.0-or-later; see [LICENSE.md](LICENSE.md).
