@@ -1,0 +1,224 @@
+# Release pandablack when a tag vVERSION is pushed (VERSION as Cargo.toml has
+# it): the crates pandablack and pandablack-cli to crates.io, and a GitHub
+# release with the command and SHA256SUMS. crates.io trusts this workflow
+# (trusted publishing, OpenID Connect): no token is stored. The setup is in
+# RELEASING.md.
+#
+# Run by hand, it is a rehearsal: everything is built, checked and packed,
+# and nothing is published.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      panir: ${{ steps.v.outputs.panir }}
+      pandadown: ${{ steps.v.outputs.pandadown }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The versions agree, and a tag is that version
+        id: v
+        run: |
+          args=(--notes "$RUNNER_TEMP/notes.md")
+          if [ "$GITHUB_EVENT_NAME" = push ]; then args+=(--tag "$GITHUB_REF_NAME"); fi
+          python3 scripts/release_check.py "${args[@]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes.md
+
+  # nothing is published before every check passes
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  # The packages as crates.io will take them, built from their own files with
+  # panir and pandadown from crates.io: a release stops here until both are
+  # published.
+  package:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pandablack
+      - id: pandadown
+        run: echo "rev=$(cat pandablack/.github/pandadown-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ickc/pandadown
+          ref: ${{ steps.pandadown.outputs.rev }}
+          path: pandadown
+      # the binaries are built from the pinned commit: in a release, it is a
+      # released pandadown
+      - name: The pinned pandadown is its release
+        if: github.event_name == 'push'
+        env:
+          REV: ${{ steps.pandadown.outputs.rev }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pandadown/Cargo.toml", "rb"))["package"]["version"])')
+          tagged=$(git ls-remote https://github.com/ickc/pandadown "refs/tags/v$version" "refs/tags/v$version^{}" | tail -n 1 | cut -f1)
+          [ "$tagged" = "$REV" ] || { echo ".github/pandadown-rev is $REV, pandadown's tag v$version is ${tagged:-not there}"; exit 1; }
+      - uses: dtolnay/rust-toolchain@stable
+      - env:
+          PANIR: ${{ needs.check.outputs.panir }}
+          PANDADOWN: ${{ needs.check.outputs.pandadown }}
+        working-directory: pandablack
+        run: |
+          missing=
+          curl -fsSL https://index.crates.io/pa/ni/panir | grep -qF "\"vers\":\"$PANIR\"" || missing="panir $PANIR"
+          curl -fsSL https://index.crates.io/pa/nd/pandadown | grep -qF "\"vers\":\"$PANDADOWN\"" || missing="$missing pandadown $PANDADOWN"
+          if [ -z "$missing" ]; then
+            cargo package --workspace
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "not on crates.io, publish first: $missing"; exit 1
+          else
+            echo "::warning::not on crates.io ($missing): the packages are listed, not built"
+            cargo package --workspace --list
+          fi
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        # no Windows: the command's tests do not pass there (ci.yml)
+        include:
+          - { platform: linux-64, os: ubuntu-22.04 }
+          - { platform: linux-aarch64, os: ubuntu-22.04-arm }
+          - { platform: osx-64, os: macos-15-intel }
+          - { platform: osx-arm64, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pandablack
+      - id: pandadown
+        run: echo "rev=$(cat pandablack/.github/pandadown-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ickc/pandadown
+          ref: ${{ steps.pandadown.outputs.rev }}
+          path: pandadown
+      - uses: dtolnay/rust-toolchain@stable
+      - env:
+          VERSION: ${{ needs.check.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        working-directory: pandablack
+        run: scripts/build-binary "$VERSION" "$PLATFORM" ../dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pandablack-bin-${{ matrix.platform }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  # the release's files and their checksums, also in a rehearsal
+  pack:
+    needs: [ci, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pandablack-bin-*
+          path: files
+          merge-multiple: true
+      - run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+          [ "$(wc -l < SHA256SUMS)" -eq 4 ] || { echo "not four binaries"; exit 1; }
+        working-directory: files
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: files/*
+
+  crates:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, ci, package, pack]
+    runs-on: ubuntu-24.04
+    environment: crates
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pandablack
+      # cargo reads the path dependency's manifest
+      - id: pandadown
+        run: echo "rev=$(cat pandablack/.github/pandadown-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ickc/pandadown
+          ref: ${{ steps.pandadown.outputs.rev }}
+          path: pandadown
+      - uses: dtolnay/rust-toolchain@stable
+      # (a version already there is left: the first one is published by hand,
+      # and a release that failed later is run again. crates.io's sparse
+      # index: one line of JSON a version)
+      - name: What is not there yet?
+        id: todo
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          todo=
+          for crate in pandablack pandablack-cli; do
+            status=$(curl -sS -o "$RUNNER_TEMP/index" -w '%{http_code}' "https://index.crates.io/pa/nd/$crate")
+            case $status in
+              200) if grep -qF "\"vers\":\"$VERSION\"" "$RUNNER_TEMP/index"; then echo "$crate: already published"; continue; fi ;;
+              404) ;;
+              *) echo "crates.io's index answered $status"; exit 1 ;;
+            esac
+            todo="$todo -p $crate"
+          done
+          echo "packages=$todo" >> "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.todo.outputs.packages != ''
+        id: auth
+      # (cargo publishes the library before the command that needs it)
+      - if: steps.todo.outputs.packages != ''
+        working-directory: pandablack
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          PACKAGES: ${{ steps.todo.outputs.packages }}
+        run: |
+          read -r -a packages <<< "$PACKAGES"
+          cargo publish "${packages[@]}"
+
+  github:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, crates]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: files
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: notes
+      # an existing release is left as it is: others may pin its checksums
+      - name: A GitHub release for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then echo "already released"; exit; fi
+          args=(--verify-tag --title "pandablack $VERSION" --notes-file notes/notes.md)
+          if [ "$PRERELEASE" = true ]; then args+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" files/*

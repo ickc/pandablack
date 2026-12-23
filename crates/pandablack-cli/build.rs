@@ -5,7 +5,14 @@ use std::path::Path;
 
 fn main() {
     let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
-    let lock = Path::new(&dir).join("../../Cargo.lock");
+    // a published crate has its own lock file; in the repository it is the
+    // workspace's
+    let own = Path::new(&dir).join("Cargo.lock");
+    let lock = if own.is_file() {
+        own
+    } else {
+        Path::new(&dir).join("../../Cargo.lock")
+    };
     println!("cargo:rerun-if-changed={}", lock.display());
     let text = std::fs::read_to_string(&lock).unwrap_or_default();
     let mut version = "unknown".to_owned();
