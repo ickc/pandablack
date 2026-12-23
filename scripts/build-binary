@@ -19,7 +19,7 @@ target=${CARGO_TARGET_DIR:-target}
 name=pandablack-$version-$platform
 stage=$(mktemp -d)
 mkdir "$stage/$name"
-cp "$target/release/pandablack" README.md LICENSE.md "$stage/$name/"
+cp "$target/release/pandablack" README.md LICENSE.md RUST-NOTICES.txt "$stage/$name/"
 # what pandadown's code came from, and its notices: part of the binary
 cp ../pandadown/THIRD-PARTY-NOTICES.md "$stage/$name/"
 tar -czf "$out/$name.tar.gz" -C "$stage" "$name"

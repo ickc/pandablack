@@ -1,0 +1,23 @@
+# cargo-about's configuration (scripts/notices). The licences of the crates
+# linked into pandablack, each listed: a new one fails until it is read and added
+# here. For a crate offering a choice (`MIT OR Apache-2.0`) one accepted
+# licence is enough, so the others are not listed.
+accepted = [
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "MIT",
+    "Unicode-3.0",
+    # this package's own
+    "GPL-2.0-or-later",
+]
+
+# The platforms of the releases.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+
+ignore-dev-dependencies = true
+ignore-build-dependencies = true

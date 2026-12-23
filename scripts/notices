@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# RUST-NOTICES.txt: the licences of the Rust crates linked into pandablack,
+# which go with every binary of it. It is committed, so that a build needs no
+# cargo-about; run this after changing Cargo.lock.
+#
+#   scripts/notices           write it
+#   scripts/notices --check   fail if it is not what would be written (CI)
+#
+# Needs cargo-about (CI's pin: 0.8.4). A crate whose licence is not in
+# about.toml fails: read it, then add it there. The texts are read from the
+# sources cargo fetches (--offline: no clearlydefined.io).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp "${TMPDIR:-/tmp}/notices.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cargo fetch --locked
+cargo about generate -m crates/pandablack-cli/Cargo.toml --locked --offline --fail -o "$tmp" about.hbs
+if [[ ${1:-} == --check ]]; then
+    cmp "$tmp" RUST-NOTICES.txt || { echo "run scripts/notices" >&2; exit 1; }
+else
+    cat "$tmp" > RUST-NOTICES.txt
+fi
