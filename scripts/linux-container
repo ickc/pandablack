@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Runs a command in the container a Linux platform's binary is built in, with
+# Rust installed there. The repository is at /work/pandablack (read-only, the
+# working directory) with pandadown beside it, OUT at /out; Cargo's target
+# directory is inside the container.
+#
+#     scripts/linux-container PLATFORM OUT COMMAND...
+#
+# PLATFORM is linux-64 or linux-aarch64 (manylinux_2_28: glibc 2.28, RHEL 8's)
+# or linux-64-musl or linux-aarch64-musl (musllinux_1_2); the container must be
+# of this machine's architecture. ENGINE picks docker (preferred) or podman.
+set -euo pipefail
+platform=$1
+mkdir -p "$2"
+out=$(cd "$2" && pwd)
+shift 2
+repo=$(cd "$(dirname "$0")/.." && pwd)
+engine=${ENGINE:-$(command -v docker || command -v podman)}
+
+# the images libpandoc is built in, by digest
+tag=2026.11.14-1
+case $platform in
+    linux-64) image=manylinux_2_28_x86_64:$tag@sha256:d086f64cddcace250ef0f0073583c51b8298159303290a730c9f59bd91edfd2c ;;
+    linux-aarch64) image=manylinux_2_28_aarch64:$tag@sha256:34a5e614a4eb26f73f8bf44cbbf2acf8011620453d03ea35a58537bb3cde44de ;;
+    linux-64-musl) image=musllinux_1_2_x86_64:$tag@sha256:c564755a06228cc28fe8383fc5fde4468f6cea91b9d35a38eaf853018bb3b320 ;;
+    linux-aarch64-musl) image=musllinux_1_2_aarch64:$tag@sha256:202c3e7e9a872d4e8d712621d3f63f02e4760a9b958679506841c452ad91f959 ;;
+    *) echo "not a Linux platform: $platform" >&2; exit 2 ;;
+esac
+
+"$engine" run --rm -v "$repo:/work/pandablack:ro,z" -v "$repo/../pandadown:/work/pandadown:ro,z" \
+    -v "$out:/out:z" -w /work/pandablack \
+    "quay.io/pypa/$image" bash scripts/linux-container-setup.sh "$@"

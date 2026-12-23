@@ -18,3 +18,9 @@ path = "src/main.rs"
 pandablack = { path = "../pandablack", version = "0.1.0" }
 # the cache's content digest (MIT OR Apache-2.0)
 sha2 = "0.10"
+
+# musl's own allocator is slow, above all with several threads: the static
+# Linux command has mimalloc (src/main.rs). The command's alone, never the
+# library's
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = "0.1.52"

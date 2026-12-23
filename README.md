@@ -77,8 +77,24 @@ differs is in DESIGN.md.
 
 `cargo build --release -p pandablack-cli` builds it.
 
+## Install
+
+A release's archives on GitHub hold the command
+(`pandablack-VERSION-PLATFORM.tar.gz`, checksums in `SHA256SUMS`):
+
+| platform | runs on |
+|---|---|
+| `linux-64`, `linux-aarch64` | Linux with glibc 2.28 or later: RHEL 8 (and AlmaLinux, Rocky), Debian 10, Ubuntu 20.04, or later |
+| `linux-64-musl`, `linux-aarch64-musl` | any Linux, Alpine and older systems included: one static file that needs no library |
+| `osx-64`, `osx-arm64` | macOS, Intel and Apple silicon |
+| `win-64` | Windows, x86_64 |
+
+On Linux take the first; the static one is for Alpine, for a system older
+than those, or for a container with no libc. Both write the same output. git,
+where it is used, is the system's.
+
 An alpha (0.x). A release is the crates `pandablack` and `pandablack-cli` on
-crates.io, and the command for Linux and macOS on GitHub
+crates.io, and the command for Linux, macOS and Windows on GitHub
 ([RELEASING.md](RELEASING.md); [CHANGELOG.md](CHANGELOG.md)).
 
 Licensed under GPL-2.0-or-later; see [LICENSE.md](LICENSE.md).

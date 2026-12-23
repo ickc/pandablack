@@ -3,12 +3,16 @@
 # tests (the corpus run in release). pandadown must be beside this
 # repository (../pandadown). The pandoc oracle is separate:
 # python3 -I scripts/oracle.py --pandoc PANDOC
+# `scripts/ci-local tests` runs the tests alone (CI's musl run). The Linux
+# binaries as released are scripts/linux-binaries (podman or docker).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-echo "== fmt"
-cargo fmt --all --check
-echo "== clippy"
-cargo clippy --all-targets -- -D warnings
+if [ "${1:-}" != tests ]; then
+    echo "== fmt"
+    cargo fmt --all --check
+    echo "== clippy"
+    cargo clippy --all-targets -- -D warnings
+fi
 echo "== tests"
 cargo test -p pandablack --lib --test config --test format
 cargo test -p pandablack-cli

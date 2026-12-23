@@ -61,6 +61,41 @@ jobs:
         env:
           ABOUT_SHA256: c7381aa0cdc41fc0ee662cec8daa260da7817ad8ddea04cd4ddad425460adf14
 
+  # the Linux binaries as released, built in their containers, checked and
+  # run in older and newer systems (scripts/linux-binaries); release.yml
+  # releases these files
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, os: ubuntu-24.04 }
+          - { arch: aarch64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pandablack
+      - id: pandadown
+        run: echo "rev=$(cat pandablack/.github/pandadown-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ickc/pandadown
+          ref: ${{ steps.pandadown.outputs.rev }}
+          path: pandadown
+      - run: scripts/linux-binaries ../dist
+        working-directory: pandablack
+      # (another libc and another allocator: the tests once there too)
+      - name: Tests (musl)
+        if: matrix.arch == 'x86_64'
+        working-directory: pandablack
+        run: scripts/linux-container linux-64-musl "$RUNNER_TEMP/out" scripts/ci-local tests
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pandablack-bin-linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   # the library on phones: compiled, not run (no tests there; pure Rust, so
   # no SDK is needed to check it)
   phones:
