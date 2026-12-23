@@ -4,7 +4,7 @@
 
 The first release: the crates `pandablack` (the library) and `pandablack-cli`
 (the `pandablack` command) on crates.io, and the command for Linux, macOS and
-Windows on GitHub (on Linux, x86_64 and aarch64: a build for glibc 2.28 or
+Windows (x86_64 and ARM) on GitHub (on Linux, x86_64 and aarch64: a build for glibc 2.28 or
 later, and a static one, musl with the mimalloc allocator, for any Linux). An alpha: the library's API and the command's options may change
 in a new minor version.
 

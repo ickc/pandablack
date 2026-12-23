@@ -87,7 +87,7 @@ A release's archives on GitHub hold the command
 | `linux-64`, `linux-aarch64` | Linux with glibc 2.28 or later: RHEL 8 (and AlmaLinux, Rocky), Debian 10, Ubuntu 20.04, or later |
 | `linux-64-musl`, `linux-aarch64-musl` | any Linux, Alpine and older systems included: one static file that needs no library |
 | `osx-64`, `osx-arm64` | macOS, Intel and Apple silicon |
-| `win-64` | Windows, x86_64 |
+| `win-64`, `win-arm64` | Windows, x86_64 and ARM |
 
 On Linux take the first; the static one is for Alpine, for a system older
 than those, or for a container with no libc. Both write the same output. git,

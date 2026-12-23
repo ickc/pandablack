@@ -18,6 +18,19 @@ exe=pandablack
 [ -f "$target/release/$exe.exe" ] && exe=$exe.exe
 "$target/release/$exe" --version
 
+# a Windows command is native: the machine type in its PE header
+case $platform in
+win-64) machine=8664 ;;
+win-arm64) machine=aa64 ;;
+*) machine= ;;
+esac
+if [ -n "$machine" ]; then
+    built="$target/release/$exe"
+    at=$(od -An -tu4 -j60 -N4 "$built" | tr -d ' ')
+    got=$(od -An -tx2 -j$((at + 4)) -N2 "$built" | tr -d ' ')
+    [ "$got" = "$machine" ] || { echo "$exe: machine type $got, not $machine ($platform)"; exit 1; }
+fi
+
 name=pandablack-$version-$platform
 stage=$(mktemp -d)
 mkdir "$stage/$name"

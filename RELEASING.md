@@ -8,8 +8,8 @@ A release is:
 
 - the crates `pandablack` and `pandablack-cli` on crates.io;
 - a GitHub release with `SHA256SUMS` and the command for linux-64,
-  linux-aarch64, linux-64-musl, linux-aarch64-musl, osx-64, osx-arm64 and
-  win-64 (`pandablack-VERSION-PLATFORM.tar.gz`).
+  linux-aarch64, linux-64-musl, linux-aarch64-musl, osx-64, osx-arm64,
+  win-64 and win-arm64 (`pandablack-VERSION-PLATFORM.tar.gz`).
 
 The Linux archives are built by CI's `linux` jobs, which the release takes as
 they are: the glibc ones in `manylinux_2_28` (glibc 2.28), the musl ones
