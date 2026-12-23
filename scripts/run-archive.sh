@@ -20,4 +20,6 @@ status=0
 [ "$status" -lt 3 ] || { cat "$3/report" >&2; exit 1; }
 echo "$status" > "$3/status"
 cp -r "$dir/docs" "$3/formatted"
+# (Docker runs this as root: the caller removes what is left here)
+chmod -R a+rwX "$3/formatted"
 [ -s "$3/diff" ] || { echo "nothing was formatted" >&2; exit 1; }
