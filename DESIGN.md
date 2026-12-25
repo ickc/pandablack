@@ -348,10 +348,10 @@ A rejection seen: a note in a metadata field (`title: a^[note]` in pfm),
 which pandadown's writer did not write back; both checks saw it, and the
 line was the title's. Since then the writer writes it back, so the
 tests take a note whose only content is an image (`a^[![b](c.png)]`),
-which the writer wrote as a figure; it now writes that
-back too, so the tests take emphasis inside emphasis that opens mid-word
-(`o*b***b*o*`, on the closed list of what pandadown's writer cannot
-write): writing it again gives the same text, so only the HTML check
+which the writer wrote as a figure, then emphasis inside emphasis that
+opens mid-word; it writes both back now, so the tests take an example list
+in a footnote's definition, inside another list (on the closed list of what
+pandadown's writer cannot write, entry 25): writing it again gives the same text, so only the HTML check
 sees it.
 
 ## Linux
