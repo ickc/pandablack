@@ -6,9 +6,9 @@ use std::process::{Command, Stdio};
 
 /// Unformatted: a setext heading.
 const BAD: &str = "Some *text*\n===\n";
-/// Rejected: emphasis inside emphasis that opens mid-word, which pandadown's
-/// pfm writer cannot write (its closed list, entry 12); the HTML check sees it.
-const REJECTED: &str = "x\n\no*b***b*o*\n";
+/// Rejected: an example list in a footnote's definition, inside another list, which
+/// pandadown's pfm writer cannot write (its closed list, entry 25); the HTML check sees it.
+const REJECTED: &str = "x\n\n- (@) a\n\n  [^1]: (@) n\n\n- (@) b\n\nT[^1].\n";
 const CONFIG: &str = "- paths: [docs]\n  check: [source, html]\n  pandoc:\n    from: pfm-smart\n    wrap: preserve\n";
 
 /// A path as the command reports it: with the platform's separator.

@@ -62,42 +62,38 @@ fn formatted_by_the_checks() {
     assert!(by_checks);
 }
 
-/// Emphasis inside emphasis that opens mid-word: one of what pandadown's
-/// pfm writer cannot write (its DESIGN's closed list, entry 12). Writing
+/// An example list in a footnote's definition, inside another list: one of
+/// what pandadown's pfm writer cannot write (its DESIGN's closed list, entry 25). Writing
 /// it again gives the same text, so the source check passes; the HTML
-/// check sees the emphasis nested otherwise.
-const NESTED_EMPHASIS: &str = "x\n\no*b***b*o*\n";
+/// check sees the second list numbered otherwise.
+const NUMBERED_NOTE: &str = "x\n\n- (@) a\n\n  [^1]: (@) n\n\n- (@) b\n\nT[^1].\n";
 
 #[test]
 fn rejected() {
     let p = profile("- check: [source, html]\n  pandoc: {from: pfm-smart}\n");
-    let Outcome::Rejected(r) = pandablack::format(NESTED_EMPHASIS, &p) else {
+    let Outcome::Rejected(r) = pandablack::format(NUMBERED_NOTE, &p) else {
         panic!()
     };
     let failed: Vec<Check> = r.failed.iter().map(|f| f.check).collect();
     assert_eq!(failed, [Check::Html]);
     assert_eq!(r.line, 3, "the paragraph's line");
-    assert!(
-        r.failed[0].before.contains("<em>") && r.failed[0].before != r.failed[0].after,
-        "{:?}",
-        r.failed[0]
-    );
+    assert!(r.failed[0].before != r.failed[0].after, "{:?}", r.failed[0]);
     // the source check alone accepts it
     let p = profile("- check: [source]\n  pandoc: {from: pfm-smart}\n");
     assert!(matches!(
-        pandablack::format(NESTED_EMPHASIS, &p),
+        pandablack::format(NUMBERED_NOTE, &p),
         Outcome::Formatted { .. }
     ));
     // one check alone fails alone
     let p = profile("- check: [html]\n  pandoc: {from: pfm-smart}\n");
-    let Outcome::Rejected(r) = pandablack::format(NESTED_EMPHASIS, &p) else {
+    let Outcome::Rejected(r) = pandablack::format(NUMBERED_NOTE, &p) else {
         panic!()
     };
     assert_eq!(r.failed.len(), 1);
     // no checks: anything is accepted
     let p = profile("- check: []\n  pandoc: {from: pfm-smart}\n");
     assert!(matches!(
-        pandablack::format(NESTED_EMPHASIS, &p),
+        pandablack::format(NUMBERED_NOTE, &p),
         Outcome::Formatted {
             by_checks: true,
             ..
