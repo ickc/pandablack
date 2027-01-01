@@ -56,6 +56,10 @@ fn formatted_by_the_checks() {
     let (out, by_checks) = formatted("one two three four five six seven\n", &p);
     assert_eq!(out, "one two three four\nfive six seven\n");
     assert!(by_checks);
+    // (a reference link within a filled line was once a panic of pandadown)
+    let p = profile("- check: [source, html]\n  pandoc: {from: pfm, wrap: auto, columns: 20}\n");
+    let (out, _) = formatted("one two [x] three four five\n\n[x]: /u\n", &p);
+    assert_eq!(out, "one two [x][] three\nfour five\n\n[x]: /u\n");
     let p = profile("- check: [source, html]\n  pandoc: {from: gfm, wrap: none}\n");
     let (out, by_checks) = formatted("one\ntwo\n", &p);
     assert_eq!(out, "one two\n");
